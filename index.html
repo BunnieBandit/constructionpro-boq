@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CONSTRUCTION PRO - BOQ SYSTEM</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        #sigCanvas { touch-action: none; cursor: crosshair; }
+        .grade-card.active { border-color: #059669; bg-color: #ecfdf5; }
+    </style>
+</head>
+<body class="bg-slate-900 font-sans antialiased text-slate-800 p-2 md:p-6">
+
+    <div class="max-w-3xl mx-auto bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-200">
+        
+        <div class="bg-slate-950 p-5 text-white flex justify-between items-center border-b border-emerald-500/30">
+            <div class="flex items-center gap-3">
+                <div class="bg-emerald-500 p-2.5 rounded-xl text-xl">🏗️</div>
+                <div>
+                    <h1 class="text-base font-black tracking-wider flex items-center gap-2">
+                        CONSTRUCTION PRO <span class="bg-emerald-950 text-emerald-400 text-[10px] px-2 py-0.5 rounded-md border border-emerald-500/30 font-bold">BOQ SYSTEM</span>
+                    </h1>
+                    <p class="text-[11px] text-slate-400">แอปพลิเคชันประเมินราคาและล็อกพิกัดหน้างานอัจฉริยะ</p>
+                </div>
+            </div>
+            <button type="button" onclick="toggleContractorMode()" id="toggleModeBtn" class="bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-500/30 px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer">
+                👁️ โหมดผู้รับเหมา (แสดงกำไร)
+            </button>
+        </div>
+
+        <div id="loadingStatus" class="bg-emerald-50 text-emerald-700 text-xs font-bold py-2.5 text-center border-b border-emerald-100 flex items-center justify-center gap-1.5">
+            🔄 กำลังเชื่อมต่อข้อมูลราคากลาง BOQ ล่าสุด...
+        </div>
+
+        <div class="p-5 md:p-6 space-y-8">
+
+            <div id="step1_section" class="space-y-5">
+                <div class="text-sm font-bold text-slate-900 flex items-center gap-2 mb-1">
+                    <span class="bg-emerald-500 text-white w-5 h-5 rounded-full inline-flex items-center justify-center text-xs">1</span>
+                    ข้อมูลลูกค้าและบันทึกสถานที่หน้างาน
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">📋 ประเภทโครงการ / หมวดหมู่ตัวงาน</label>
+                    <div class="grid grid-cols-2 gap-3">
+                        <label class="relative border-2 border-slate-200 rounded-2xl p-3 flex items-start gap-3 cursor-pointer select-none hover:bg-slate-50/50 transition has-[:checked]:border-emerald-600 has-[:checked]:bg-emerald-50/30">
+                            <input type="radio" name="project_type" value="NEW_BUILD" checked onchange="fetchPricesFromSupabase()" class="w-4 h-4 text-emerald-600 mt-0.5">
+                            <div>
+                                <p class="text-xs font-black text-slate-900">🏗️ สร้างบ้านใหม่</p>
+                                <p class="text-[10px] text-slate-400 mt-0.5">งานโครงสร้างหลักขึ้นใหม่ทั้งหลัง</p>
+                            </div>
+                        </label>
+                        <label class="relative border-2 border-slate-200 rounded-2xl p-3 flex items-start gap-3 cursor-pointer select-none hover:bg-slate-50/50 transition has-[:checked]:border-amber-500 has-[:checked]:bg-amber-50/30">
+                            <input type="radio" name="project_type" value="RENOVATION" onchange="fetchPricesFromSupabase()" class="w-4 h-4 text-amber-500 mt-0.5">
+                            <div>
+                                <p class="text-xs font-black text-slate-900">🛠️ งานต่อเติม / ปรับปรุง</p>
+                                <p class="text-[10px] text-slate-400 mt-0.5">เทพื้น ครัวหลังบ้าน โรงจอดรถ รีโนเวท</p>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-500 mb-1.5">ชื่อ-นามสกุล ลูกค้า</label>
+                        <input type="text" id="customer_name" placeholder="คุณสมชาย รักดี" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs focus:outline-emerald-500 font-medium bg-slate-50">
+                    </div>
+                    <div>
+                        <div class="flex justify-between items-center mb-1.5">
+                            <label class="block text-xs font-bold text-slate-500">สถานที่ก่อสร้าง</label>
+                            <button type="button" onclick="getRealGPS()" class="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold px-2 py-0.5 rounded-lg flex items-center gap-1 cursor-pointer hover:bg-emerald-100 transition">📍 ดึงพิกัด GPS จริงหน้างาน</button>
+                        </div>
+                        <input type="text" id="location" placeholder="บ้านป่าแดดเหนือ, ป่าแดด, อำเภอเมืองเชียงใหม่" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs focus:outline-emerald-500 font-medium bg-slate-50">
+                    </div>
+                </div>
+
+                <div class="bg-emerald-800 text-white p-4 rounded-2xl grid grid-cols-1 md:grid-cols-3 gap-4 items-center shadow-inner">
+                    <div>
+                        <label class="block text-[11px] font-medium text-emerald-200 mb-1">ความกว้าง (เมตร)</label>
+                        <input type="number" id="width_input" oninput="autoCalculateArea()" value="4" class="w-full bg-emerald-900/50 border border-emerald-600 rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none text-center">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-medium text-emerald-200 mb-1">ความยาว (เมตร)</label>
+                        <input type="number" id="length_input" oninput="autoCalculateArea()" value="5" class="w-full bg-emerald-900/50 border border-emerald-600 rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none text-center">
+                    </div>
+                    <div class="text-center md:text-right border-t md:border-t-0 md:border-l border-emerald-700 pt-3 md:pt-0 md:pl-4">
+                        <p class="text-[10px] font-bold text-emerald-200 uppercase tracking-wider">คำนวณขนาดพื้นที่สุทธิอัตโนมัติ</p>
+                        <p class="text-xl font-black mt-0.5"><span id="area_size_display">20</span> <span class="text-xs font-medium text-emerald-200">ตารางเมตร (ตร.ม.)</span></p>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 mb-1.5">📷 รูปภาพสภาพหน้างานจริง (SITE SURVEY PHOTO)</label>
+                    <div class="border border-dashed border-slate-200 rounded-2xl p-6 text-center bg-slate-50/50 hover:bg-slate-50 transition cursor-pointer" onclick="document.getElementById('site_image_input').click()">
+                        <span class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 bg-white shadow-sm border border-slate-200 px-4 py-2 rounded-xl">📸 เปิดกล้องถ่ายภาพหน้างานจริง</span>
+                        <input type="file" id="site_image_input" onchange="previewSiteImage(event)" accept="image/*" class="hidden">
+                        <img id="sitePreview" class="max-h-40 mx-auto rounded-xl border border-slate-100 mt-3 hidden" src="" alt="Site Preview">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 mb-1.5">🗺️ แผนที่ปักหมุดพิกัดสถานที่ก่อสร้างหน้างาน</label>
+                    <div class="w-full h-40 rounded-2xl overflow-hidden border border-slate-200 shadow-sm">
+                        <iframe id="mapFrame" width="100%" height="100%" frameborder="0" style="border:0;" allowfullscreen="" loading="lazy"></iframe>
+                    </div>
+                </div>
+            </div>
+
+            <div id="step2_section" class="border-t border-slate-100 pt-6 space-y-5">
+                <div class="text-sm font-bold text-slate-900 flex items-center gap-2 mb-1">
+                    <span class="bg-emerald-500 text-white w-5 h-5 rounded-full inline-flex items-center justify-center text-xs">2</span>
+                    เลือกเกรดวัสดุและวิเคราะห์โครงสร้างราคา
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2.5">🧱 เลือกเกรดมาตรฐานของวัสดุพื้นผิว</label>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                        
+                        <label class="relative border-2 border-slate-200 rounded-2xl p-4 flex flex-col justify-between cursor-pointer select-none hover:bg-slate-50 transition has-[:checked]:border-emerald-600 has-[:checked]:bg-emerald-50/20">
+                            <input type="radio" name="material_grade" id="radio-standard" value="STANDARD" onchange="selectGrade('STANDARD')" class="absolute top-4 right-4 w-4 h-4 text-emerald-600">
+                            <div>
+                                <div class="flex items-center gap-1 text-xs font-black text-slate-900">
+                                    Standard <span class="text-amber-600 text-xs">🥉</span>
+                                </div>
+                                <p class="text-sm font-black text-slate-900 mt-2"><span id="price-display-standard">0</span> บาท/ตร.ม.</p>
+                                <p class="text-[10px] text-slate-400 mt-1 leading-relaxed">เกรดมาตรฐาน แข็งแรง คุ้มค่าตามงบประมาณ</p>
+                            </div>
+                        </label>
+
+                        <label class="relative border-2 border-slate-200 rounded-2xl p-4 flex flex-col justify-between cursor-pointer select-none hover:bg-slate-50 transition has-[:checked]:border-emerald-600 has-[:checked]:bg-emerald-50/20">
+                            <input type="radio" name="material_grade" id="radio-premium" value="PREMIUM" checked onchange="selectGrade('PREMIUM')" class="absolute top-4 right-4 w-4 h-4 text-emerald-600">
+                            <div>
+                                <div class="flex items-center gap-1 text-xs font-black text-slate-900">
+                                    Premium <span class="text-slate-400 text-xs">🥈</span>
+                                </div>
+                                <p class="text-sm font-black text-slate-900 mt-2"><span id="price-display-premium">0</span> บาท/ตร.ม.</p>
+                                <p class="text-[10px] text-slate-400 mt-1 leading-relaxed">เกรดยอดนิยม วัสดุทนทานพิเศษ ดีไซน์สวยงาม</p>
+                            </div>
+                        </label>
+
+                        <label class="relative border-2 border-slate-200 rounded-2xl p-4 flex flex-col justify-between cursor-pointer select-none hover:bg-slate-50 transition has-[:checked]:border-emerald-600 has-[:checked]:bg-emerald-50/20">
+                            <input type="radio" name="material_grade" id="radio-luxury" value="LUXURY" onchange="selectGrade('LUXURY')" class="absolute top-4 right-4 w-4 h-4 text-emerald-600">
+                            <div>
+                                <div class="flex items-center gap-1 text-xs font-black text-slate-900">
+                                    Luxury <span class="text-amber-500 text-xs">🥇</span>
+                                </div>
+                                <p class="text-sm font-black text-slate-900 mt-2"><span id="price-display-luxury">0</span> บาท/ตร.ม.</p>
+                                <p class="text-[10px] text-slate-400 mt-1 leading-relaxed">เกรดท็อป คัดสรรวัสดุนำเข้า หรูหรา ไร้ที่ติ</p>
+                            </div>
+                        </label>
+
+                    </div>
+                </div>
+
+                <div id="contractorProfitPanel" class="bg-amber-50/80 border border-amber-200 rounded-2xl p-4 transition-all duration-300">
+                    <p class="text-[11px] font-bold text-amber-800 flex items-center gap-1 mb-3">📊 แผงวิเคราะห์โครงสร้างต้นทุนและกำไรคาดการณ์ (หลังบ้าน)</p>
+                    <div class="grid grid-cols-3 gap-2 text-center">
+                        <div class="bg-white border border-slate-100 p-2.5 rounded-xl shadow-sm">
+                            <p class="text-[10px] text-slate-400 font-bold">ราคาเสนอขายรวม</p>
+                            <p class="text-xs font-black text-blue-600 mt-1"><span id="calc_sale_price">0</span> บ.</p>
+                        </div>
+                        <div class="bg-white border border-slate-100 p-2.5 rounded-xl shadow-sm">
+                            <p class="text-[10px] text-slate-400 font-bold">ต้นทุนรวมประมาณ (60%)</p>
+                            <p class="text-xs font-black text-rose-500 mt-1"><span id="calc_cost_price">0</span> บ.</p>
+                        </div>
+                        <div class="bg-white border border-slate-100 p-2.5 rounded-xl shadow-sm">
+                            <p class="text-[10px] text-slate-400 font-bold">กำไรขั้นต้นคาดการณ์ (40%)</p>
+                            <p class="text-xs font-black text-emerald-600 mt-1"><span id="calc_profit_price">0</span> บ.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-slate-900 text-white rounded-2xl p-4 flex flex-col items-center justify-center text-center shadow-md">
+                    <p class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">ราคาประเมินรวมสุทธิเบื้องต้น (ราคาเสนอขาย)</p>
+                    <p class="text-2xl font-black mt-1 text-white"><span id="bigPriceDisplay">0</span> <span class="text-emerald-400 text-sm">บาท</span></p>
+                </div>
+            </div>
+
+            <div class="border-t border-slate-100 pt-6 space-y-5">
+                <div class="text-sm font-bold text-slate-900 flex items-center gap-2 mb-1">
+                    <span class="bg-emerald-500 text-white w-5 h-5 rounded-full inline-flex items-center justify-center text-xs">3</span>
+                    ตรวจสอบรายละเอียดใบสรุปและลงนามอนุมัติ
+                </div>
+
+                <div class="border border-slate-100 rounded-3xl p-5 bg-slate-50/50 space-y-3 shadow-sm relative">
+                    <span class="absolute top-4 right-4 bg-emerald-50 text-emerald-700 text-[10px] font-black tracking-wider px-2.5 py-1 rounded-md border border-emerald-200 uppercase" id="gradeBadge">PREMIUM GRADE</span>
+                    <div class="grid grid-cols-2 text-xs font-medium text-slate-400 gap-y-2.5 max-w-md">
+                        <div>ชื่อลูกค้า / โครงการ:</div> <div class="text-slate-900 font-bold" id="summary_name">คุณสมชาย รักดี</div>
+                        <div>สถานที่ก่อสร้าง:</div> <div class="text-slate-900 font-bold" id="summary_location">บ้านป่าแดดเหนือ, ป่าแดด, อำเภอเมืองเชียงใหม่</div>
+                        <div>📍 พิกัดดาวเทียมทีมช่าง:</div> <div class="text-emerald-600 font-bold"><span class="bg-emerald-50 border border-emerald-100 px-2 py-0.5 rounded" id="summary_gps">18.75784, 98.98570</span></div>
+                        <div>ขนาดพื้นที่หน้างาน:</div> <div class="text-slate-900 font-bold"><span id="summary_area">20</span> ตร.ม.</div>
+                    </div>
+                    <div class="border-t border-dashed border-slate-200 my-4 pt-4 flex justify-between items-center">
+                        <span class="text-xs font-black text-slate-800">ยอดเงินรวมสุทธิทั้งสิ้น:</span>
+                        <p class="text-right text-slate-900 font-bold"><span class="text-2xl font-black text-slate-900" id="totalPriceDisplay">0</span> บาท</p>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="flex justify-between items-center mb-1.5">
+                        <label class="block text-xs font-bold text-slate-500">✍️ ลงลายมือชื่อลูกค้าอนุมัติงาน (FINGER / STYLUS)</label>
+                        <button type="button" onclick="clearCanvas()" class="text-[10px] font-bold text-rose-500 bg-rose-50 hover:bg-rose-100 border border-rose-100 px-3 py-1 rounded-xl transition">ล้างกระดานเซ็นใหม่</button>
+                    </div>
+                    <div class="border border-slate-200 rounded-2xl overflow-hidden bg-white h-40 shadow-inner">
+                        <canvas id="sigCanvas" class="w-full h-full"></canvas>
+                    </div>
+                </div>
+
+                <button type="button" onclick="submitProjectData()" id="btnSubmit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black py-4 rounded-2xl shadow-md transition active:scale-98 text-xs cursor-pointer tracking-wide">
+                    💾 บันทึกโปรเจกต์ลง Supabase Cloud
+                </button>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        const SUPABASE_URL = "https://uzpyuhnfajntvimgirnq.supabase.co"; 
+        const SUPABASE_ANON_KEY = "sb_publishable_lnZT1BnyKbOzSMzqT1-6JA_U6PY2uHv";
+        const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        const DEFAULT_LAT = 18.75784; 
+        const DEFAULT_LNG = 98.98570;
+        let currentLat = DEFAULT_LAT;
+        let currentLng = DEFAULT_LNG;
+        let siteImageBase64 = "";
+        
+        let currentGrade = "PREMIUM"; // ซิงค์เป็นตัวพิมพ์ใหญ่ตามหลังบ้าน
+        let isContractorMode = true;
+
+        // ตัวแปรสะสมราคารวมต่อตารางเมตรแยกตามเกรดที่ดึงจาก Cloud
+        let gradeSumPrices = {
+            STANDARD: 0,
+            PREMIUM: 0,
+            LUXURY: 0
+        };
+
+        // 🔄 ดึงราคากลางจากฐานข้อมูลแบบผสมผลรวม Dynamic
+        async function fetchPricesFromSupabase() {
+            document.getElementById('loadingStatus').innerText = "🔄 กำลังอัปเดตราคาคำนวณจาก Cloud...";
+            
+            const activeProjectType = document.querySelector('input[name="project_type"]:checked').value;
+
+            try {
+                const { data, error } = await _supabase
+                    .from('materials_master')
+                    .select('grade, unit_price')
+                    .eq('project_type', activeProjectType);
+
+                if (error) throw error;
+
+                // ล้างค่าเก่าใน Memory ก่อนสะสมใหม่
+                gradeSumPrices.STANDARD = 0;
+                gradeSumPrices.PREMIUM = 0;
+                gradeSumPrices.LUXURY = 0;
+
+                // วนลูปบวกสะสมค่า unit_price ของวัสดุทุกตัวแยกรายเกรด
+                if (data && data.length > 0) {
+                    data.forEach(item => {
+                        const gradeKey = String(item.grade).toUpperCase().trim();
+                        if (gradeSumPrices.hasOwnProperty(gradeKey)) {
+                            gradeSumPrices[gradeKey] += Number(item.unit_price || 0);
+                        }
+                    });
+                }
+
+                // นำยอดรวมราคาทั้งหมดของแต่ละเกรดมาโชว์ในช่องการ์ดตัวเลือก
+                document.getElementById('price-display-standard').innerText = gradeSumPrices.STANDARD.toLocaleString();
+                document.getElementById('price-display-premium').innerText = gradeSumPrices.PREMIUM.toLocaleString();
+                document.getElementById('price-display-luxury').innerText = gradeSumPrices.LUXURY.toLocaleString();
+
+                document.getElementById('loadingStatus').innerText = "✅ เชื่อมต่อและคำนวณโครงสร้างราคาล่าสุดเรียบร้อย";
+                autoCalculateArea();
+            } catch (err) {
+                console.error("เกิดข้อผิดพลาดในการโหลดราคาคงคลัง:", err.message);
+                document.getElementById('loadingStatus').innerText = "❌ การดึงราคาขัดข้อง: " + err.message;
+            }
+        }
+
+        function toggleContractorMode() {
+            isContractorMode = !isContractorMode;
+            const panel = document.getElementById('contractorProfitPanel');
+            const btn = document.getElementById('toggleModeBtn');
+            
+            if (isContractorMode) {
+                panel.classList.remove('hidden');
+                btn.innerHTML = '👁️ โหมดผู้รับเหมา (แสดงกำไร)';
+                btn.className = "bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-500/30 px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer";
+            } else {
+                panel.classList.add('hidden');
+                btn.innerHTML = '🙈 โหมดปกติ (ซ่อนกำไร)';
+                btn.className = "bg-slate-700 hover:bg-slate-600 text-slate-200 border border-slate-600 px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer";
+            }
+        }
+
+        function getRealGPS() {
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(function(position) {
+                    currentLat = position.coords.latitude;
+                    currentLng = position.coords.longitude;
+                    updateMapEmbedUrl(currentLat, currentLng);
+                    alert("📍 ดึงพิกัดจากดาวเทียมสำเร็จและอัปเดตแผนที่เรียบร้อยครับ!");
+                }, function(error) {
+                    alert("⚠️ ไม่สามารถเข้าถึงพิกัดได้เนื่องจากยังไม่ได้รับสิทธิ์เข้าถึงพิกัด (ใช้พิกัดเริ่มต้นเชียงใหม่)");
+                });
+            } else {
+                alert("⚠️ เบราว์เซอร์หรืออุปกรณ์ของคุณไม่รองรับการดึงพิกัด GPS");
+            }
+        }
+
+        function selectGrade(gradeName) {
+            currentGrade = gradeName;
+            document.getElementById('gradeBadge').innerText = `${gradeName} GRADE`;
+            autoCalculateArea();
+        }
+
+        function autoCalculateArea() {
+            const w = Number(document.getElementById('width_input').value) || 0;
+            const l = Number(document.getElementById('length_input').value) || 0;
+            const area = w * l;
+            
+            document.getElementById('area_size_display').innerText = area.toLocaleString();
+            document.getElementById('summary_area').innerText = area.toLocaleString();
+            
+            const nameInput = document.getElementById('customer_name').value;
+            const locInput = document.getElementById('location').value;
+            document.getElementById('summary_name').innerText = nameInput ? nameInput : "คุณสมชาย รักดี";
+            document.getElementById('summary_location').innerText = locInput ? locInput : "บ้านป่าแดดเหนือ, ป่าแดด, อำเภอเมืองเชียงใหม่";
+
+            // คำนวณราคาขายจริงดึงยอดสะสมรวมของเกรดนั้นคูณพื้นที่ตารางเมตร
+            const currentPricePerSqM = gradeSumPrices[currentGrade] || 0;
+            const totalSale = area * currentPricePerSqM;
+            
+            // ตรรกะประเมินโครงสร้างต้นทุน (ประมาณการต้นทุนหน้างาน 60% สัดส่วนกำไร 40%)
+            const totalCost = totalSale * 0.6;
+            const totalProfit = totalSale - totalCost;
+
+            // แสดงโครงสร้างเงินสดลงบนบอร์ดหลังบ้าน
+            document.getElementById('calc_sale_price').innerText = totalSale.toLocaleString();
+            document.getElementById('calc_cost_price').innerText = Math.round(totalCost).toLocaleString();
+            document.getElementById('calc_profit_price').innerText = Math.round(totalProfit).toLocaleString();
+            
+            document.getElementById('bigPriceDisplay').innerText = totalSale.toLocaleString();
+            document.getElementById('totalPriceDisplay').innerText = totalSale.toLocaleString();
+            
+            return totalSale;
+        }
+
+        document.getElementById('customer_name').addEventListener('input', autoCalculateArea);
+        document.getElementById('location').addEventListener('input', autoCalculateArea);
+
+        function previewSiteImage(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onloadend = function() {
+                siteImageBase64 = reader.result;
+                const img = document.getElementById('sitePreview');
+                img.src = siteImageBase64;
+                img.classList.remove('hidden');
+            }
+            reader.readAsDataURL(file);
+        }
+
+        function updateMapEmbedUrl(lat, lng) {
+            const mapFrame = document.getElementById('mapFrame');
+            document.getElementById('summary_gps').innerText = lat + ", " + lng;
+            mapFrame.src = `https://maps.google.com/maps?q=${lat},${lng}&z=15&output=embed`;
+        }
+
+        async function submitProjectData() {
+            const btn = document.getElementById('btnSubmit');
+            const customerName = document.getElementById('customer_name').value.trim() || "คุณสมชาย รักดี";
+            const w = Number(document.getElementById('width_input').value) || 0;
+            const l = Number(document.getElementById('length_input').value) || 0;
+            const areaSize = w * l;
+            const locationText = document.getElementById('location').value.trim() || "บ้านป่าแดดเหนือ, ป่าแดด, อำเภอเมืองเชียงใหม่";
+            const projectType = document.querySelector('input[name="project_type"]:checked').value;
+
+            btn.innerText = '⏳ กำลังส่งข้อมูลขึ้นระบบคลาวด์...';
+            btn.disabled = true;
+
+            try {
+                let signatureBase64 = null;
+                const blank = document.createElement('canvas');
+                blank.width = canvas.width;
+                blank.height = canvas.height;
+                if (canvas.toDataURL() !== blank.toDataURL()) {
+                    signatureBase64 = canvas.toDataURL();
+                }
+
+                const finalPrice = autoCalculateArea();
+
+                // บันทึกเข้าตาราง customer_projects พร้อมส่งพิกัด lat, lng แยกคอลัมน์ให้ตรงสเปก
+                const { data, error } = await _supabase
+                    .from('customer_projects')
+                    .insert([
+                        {
+                            customer_name: customerName,
+                            area_size: areaSize,
+                            material_grade: currentGrade,
+                            project_type: projectType,
+                            total_price: finalPrice,
+                            location: locationText,
+                            signature_image: signatureBase64,
+                            site_image: siteImageBase64 || null,
+                            latitude: currentLat,
+                            longitude: currentLng
+                        }
+                    ])
+                    .select();
+
+                if (error) throw error;
+
+                alert(`🎉 บันทึกข้อมูลใบเสนอราคาโครงการสำเร็จ!\nลายเซ็นลูกค้านำเข้าระบบคลาวด์แล้ว ทีมหลังบ้านดึงส่งต่อให้ช่างได้ทันทีครับ`);
+                
+                // เคลียร์ค่ากลับเป็น Default เพื่อเตรียมรับลูกค้าคนถัดไป
+                document.getElementById('customer_name').value = "";
+                document.getElementById('location').value = "";
+                document.getElementById('width_input').value = 4;
+                document.getElementById('length_input').value = 5;
+                document.getElementById('site_image_input').value = "";
+                
+                clearCanvas();
+                document.getElementById('sitePreview').classList.add('hidden');
+                document.getElementById('sitePreview').src = "";
+                siteImageBase64 = ""; 
+                
+                currentLat = DEFAULT_LAT;
+                currentLng = DEFAULT_LNG;
+                updateMapEmbedUrl(currentLat, currentLng);
+                
+                document.querySelector('input[name="material_grade"][value="PREMIUM"]').checked = true;
+                currentGrade = "PREMIUM";
+                
+                await fetchPricesFromSupabase();
+                
+            } catch (err) {
+                console.error(err);
+                alert('❌ บันทึกไม่สำเร็จเนื่องจากพิกัดหรือข้อมูลตารางขัดข้อง: ' + err.message);
+            } finally {
+                btn.innerText = '💾 บันทึกโปรเจกต์ลง Supabase Cloud';
+                btn.disabled = false;
+            }
+        }
+
+        let canvas, ctx, drawing = false;
+
+        function initCanvas() {
+            canvas = document.getElementById('sigCanvas');
+            ctx = canvas.getContext('2d');
+            
+            canvas.width = canvas.offsetWidth;
+            canvas.height = canvas.offsetHeight;
+            
+            ctx.strokeStyle = "#0f172a"; 
+            ctx.lineWidth = 3;
+            ctx.lineCap = "round";
+            ctx.lineJoin = "round";
+
+            function getPos(e) {
+                const rect = canvas.getBoundingClientRect();
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+                return { x: clientX - rect.left, y: clientY - rect.top };
+            }
+
+            function startDraw(e) {
+                drawing = true;
+                const pos = getPos(e);
+                ctx.beginPath();
+                ctx.moveTo(pos.x, pos.y);
+                if(e.cancelable) e.preventDefault();
+            }
+
+            function draw(e) {
+                if (!drawing) return;
+                const pos = getPos(e);
+                ctx.lineTo(pos.x, pos.y);
+                ctx.stroke();
+                if(e.cancelable) e.preventDefault();
+            }
+
+            function stopDraw() { drawing = false; }
+
+            canvas.addEventListener('mousedown', startDraw);
+            canvas.addEventListener('mousemove', draw);
+            window.addEventListener('mouseup', stopDraw);
+
+            canvas.addEventListener('touchstart', startDraw, { passive: false });
+            canvas.addEventListener('touchmove', draw, { passive: false });
+            canvas.addEventListener('touchend', stopDraw);
+        }
+
+        function clearCanvas() {
+            if(ctx && canvas) ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+
+        window.addEventListener('load', () => {
+            initCanvas();
+            fetchPricesFromSupabase(); 
+            updateMapEmbedUrl(DEFAULT_LAT, DEFAULT_LNG);
+        });
+    </script>
+</body>
+</html>

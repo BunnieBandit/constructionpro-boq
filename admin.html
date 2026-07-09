@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบหลังบ้าน Construction Pro</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-slate-100 font-sans antialiased text-slate-800">
+
+    <div class="max-w-7xl mx-auto my-6 p-6">
+        
+        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
+            <div>
+                <h1 class="text-xl font-bold text-slate-900 flex items-center gap-2">📊 ระบบหลังบ้าน Construction Pro</h1>
+                <p class="text-xs text-slate-500 mt-1">ติดตามโครงการ สรุปราคากลาง และตรวจสอบลายเซ็นอนุมัติจาก iPad หน้างาน</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <a href="admin_prices.html" class="inline-flex items-center gap-1.5 bg-amber-600 hover:bg-amber-700 text-white px-4 py-2.5 rounded-xl text-xs font-bold shadow transition active:scale-95 cursor-pointer">
+                    ⚙️ จัดการราคากลางวัสดุ
+                </a>
+                <button onclick="fetchProjects()" class="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-xs font-bold shadow transition active:scale-95 cursor-pointer">
+                    🔄 ซิงค์อัปเดตข้อมูลล่าสุด
+                </button>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2">📁 รายชื่อโครงการทั้งหมดบน Cloud</h2>
+                <span id="projectCount" class="bg-emerald-50 text-emerald-700 text-xs font-bold px-2.5 py-1 rounded-full border border-emerald-200">0 โครงการ</span>
+            </div>
+
+            <div id="tableStatus" class="hidden text-center py-6 text-xs font-medium text-slate-500">
+                กำลังดึงตารางข้อมูลโครงการล่าสุดจากระบบคลาวด์...
+            </div>
+
+            <div class="overflow-x-auto border border-slate-100 rounded-xl">
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead>
+                        <tr class="bg-slate-50 text-slate-500 font-bold border-b border-slate-100 uppercase tracking-wider">
+                            <th class="p-4">วันที่/เวลา</th>
+                            <th class="p-4">ข้อมูลลูกค้า & สถานที่</th>
+                            <th class="p-4 text-center">พื้นที่ (ตร.ม.)</th>
+                            <th class="p-4 text-center">เกรด</th>
+                            <th class="p-4 text-right">ยอดสุทธิ (บาท)</th>
+                            <th class="p-4 text-center">รายละเอียดเชิงลึก</th>
+                            <th class="p-4 text-center text-rose-600">จัดการ</th>
+                        </tr>
+                    </thead>
+                    <tbody id="projectTableBody" class="divide-y divide-slate-100 font-medium text-slate-700">
+                        <tr>
+                            <td colspan="7" class="p-8 text-center text-slate-400">ยังไม่มีข้อมูลโครงการที่จัดเก็บในฐานข้อมูล</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="detailDrawer" class="fixed inset-0 z-50 overflow-hidden hidden" aria-labelledby="slide-over-title" role="dialog" aria-modal="true">
+        <div class="absolute inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity" onclick="closeDrawer()"></div>
+
+        <div class="absolute inset-y-0 right-0 pl-10 max-w-full flex sm:pl-16">
+            <div class="w-screen max-w-2xl bg-white shadow-2xl flex flex-col border-l border-slate-200">
+                
+                <div class="p-6 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                    <div>
+                        <span id="drawerProjectId" class="text-[10px] font-bold uppercase tracking-wider bg-slate-200 text-slate-700 px-2 py-0.5 rounded-md">#CP-00</span>
+                        <h2 id="drawerCustomerName" class="text-base font-black text-slate-900 mt-1">ชื่อลูกค้า</h2>
+                    </div>
+                    <button onclick="closeDrawer()" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 cursor-pointer">
+                        ✕
+                    </button>
+                </div>
+
+                <div class="flex-1 overflow-y-auto p-6 space-y-6">
+                    
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+                        <h3 class="text-xs font-bold text-slate-900 flex items-center gap-1.5 mb-2">📍 ข้อมูลสถานที่และนำทาง</h3>
+                        <p id="drawerLocationText" class="text-xs text-slate-600 font-medium leading-relaxed mb-3">ดึงข้อมูลพิกัดสถานที่...</p>
+                        
+                        <a id="drawerMapsBtn" href="#" target="_blank" class="w-full inline-flex justify-center items-center gap-1.5 bg-sky-600 hover:bg-sky-700 text-white font-bold py-2 px-4 rounded-xl text-xs shadow-sm transition">
+                            🗺️ เปิดนำทางช่างผ่าน Google Maps
+                        </a>
+                    </div>
+
+                    <div>
+                        <h3 class="text-xs font-bold text-slate-900 mb-3">📊 สรุปข้อมูลพื้นที่ & มูลค่าสัญญา</h3>
+                        <div class="grid grid-cols-3 gap-3 text-center">
+                            <div class="p-3 border border-slate-200 rounded-xl bg-white shadow-3xs">
+                                <p class="text-[10px] text-slate-400 font-bold uppercase">ขนาดพื้นที่</p>
+                                <p id="drawerAreaSize" class="text-sm font-black text-slate-800 mt-0.5">0 ตร.ม.</p>
+                            </div>
+                            <div class="p-3 border border-slate-200 rounded-xl bg-white shadow-3xs">
+                                <p class="text-[10px] text-slate-400 font-bold uppercase">เกรดวัสดุ</p>
+                                <div id="drawerGradeBadge" class="mt-1">Standard</div>
+                            </div>
+                            <div class="p-3 border border-slate-200 rounded-xl bg-emerald-50 border-emerald-200">
+                                <p class="text-[10px] text-emerald-600 font-bold uppercase">ยอดเงินรวมสุทธิ</p>
+                                <p id="drawerTotalPrice" class="text-sm font-black text-emerald-700 mt-0.5">0 บ.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <h3 class="text-xs font-bold text-slate-900 mb-2">🖋️ ลายเซ็นอนุมัติของลูกค้า</h3>
+                            <div class="border border-slate-200 rounded-xl bg-slate-50 flex items-center justify-center p-2 min-h-36">
+                                <img id="drawerSignatureImg" src="" alt="พบลายเซ็นอนุมัติ" class="max-h-32 object-contain hidden" />
+                                <span id="noSignatureText" class="text-xs text-slate-400 font-medium">ไม่มีการเซ็นอนุมัติ</span>
+                            </div>
+                        </div>
+                        <div>
+                            <h3 class="text-xs font-bold text-slate-900 mb-2">📸 สภาพหน้างานจริง (Survey Photo)</h3>
+                            <div class="border border-slate-200 rounded-xl bg-slate-50 flex items-center justify-center p-2 min-h-36">
+                                <img id="drawerProjectImg" src="" alt="รูปหน้างานจริง" class="max-h-32 object-contain hidden rounded-lg" />
+                                <span id="noImageText" class="text-xs text-slate-400 font-medium">ไม่มีรูปถ่ายหน้างาน</span>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+                <div class="p-4 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
+                    <button onclick="goToPreviewFromDrawer()" class="bg-slate-800 hover:bg-slate-900 text-white font-bold px-4 py-2 rounded-xl text-xs transition cursor-pointer">
+                        🖨️ เปิดเอกสารใบเสนอราคาฉบับเต็ม
+                    </button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const SUPABASE_URL = "https://uzpyuhnfajntvimgirnq.supabase.co"; 
+        const SUPABASE_ANON_KEY = "sb_publishable_lnZT1BnyKbOzSMzqT1-6JA_U6PY2uHv";
+        const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        let activeProjectId = null;
+
+        async function fetchProjects() {
+            const tableBody = document.getElementById('projectTableBody');
+            const statusBox = document.getElementById('tableStatus');
+            statusBox.classList.remove('hidden');
+            
+            try {
+                const { data, error } = await _supabase
+                    .from('customer_projects')
+                    .select('*')
+                    .order('id', { ascending: false });
+
+                if (error) throw error;
+
+                document.getElementById('projectCount').innerText = `${data.length} โครงการ`;
+                tableBody.innerHTML = "";
+
+                if (data.length === 0) {
+                    tableBody.innerHTML = `<tr><td colspan="7" class="p-8 text-center text-slate-400">ไม่พบโครงการบันทึกอยู่บนคลาวด์</td></tr>`;
+                    return;
+                }
+
+                data.forEach(item => {
+                    const tr = document.createElement('tr');
+                    tr.className = "hover:bg-slate-50/80 transition cursor-pointer";
+                    tr.setAttribute('onclick', `openProjectDetail(${JSON.stringify(item).replace(/"/g, '"')})`);
+                    
+                    let gradeBadge = "";
+                    const currentGrade = item.material_grade ? item.material_grade.toUpperCase() : "";
+                    if (currentGrade === "LUXURY") {
+                        gradeBadge = `<span class="bg-purple-100 text-purple-700 font-bold px-2.5 py-1 rounded-lg text-[10px] uppercase">Luxury</span>`;
+                    } else if (currentGrade === "PREMIUM" || currentGrade === "PREMIUM GRADE") {
+                        gradeBadge = `<span class="bg-amber-100 text-amber-700 font-bold px-2.5 py-1 rounded-lg text-[10px] uppercase">Premium</span>`;
+                    } else {
+                        gradeBadge = `<span class="bg-slate-100 text-slate-600 font-bold px-2.5 py-1 rounded-lg text-[10px] uppercase">Standard</span>`;
+                    }
+
+                    const areaSize = item.area_size ? item.area_size.toLocaleString() : '0';
+                    const totalPrice = item.total_price ? item.total_price.toLocaleString() : '0';
+                    const customerName = item.customer_name || 'ไม่ระบุชื่อ';
+                    const locationText = item.location || 'ไม่ระบุสถานที่';
+
+                    let formattedDate = item.created_at ? new Date(item.created_at).toLocaleDateString('th-TH', { hour: '2-digit', minute:'2-digit' }) : 'ไม่ระบุเวลา';
+
+                    tr.innerHTML = `
+                        <td class="p-4 text-slate-400 font-medium">${formattedDate}</td>
+                        <td class="p-4">
+                            <p class="font-black text-slate-900">${customerName}</p>
+                            <p class="text-[11px] text-slate-400 flex items-center gap-0.5 mt-0.5">📍 ${locationText}</p>
+                        </td>
+                        <td class="p-4 text-center font-bold text-slate-900">${areaSize}</td>
+                        <td class="p-4 text-center">${gradeBadge}</td>
+                        <td class="p-4 text-right font-black text-emerald-600 text-sm">${totalPrice} บ.</td>
+                        <td class="p-4 text-center" onclick="event.stopPropagation();">
+                            <button onclick='openProjectDetail(${JSON.stringify(item)})' class="inline-flex items-center gap-1 bg-sky-600 hover:bg-sky-700 text-white px-3 py-1.5 rounded-xl font-bold shadow transition active:scale-95 text-[11px] cursor-pointer">
+                                🔎 ตรวจสอบพิกัด / ดีเทล
+                            </button>
+                        </td>
+                        <td class="p-4 text-center" onclick="event.stopPropagation();">
+                            <button onclick="deleteProject('${item.id}', '${customerName}')" class="inline-flex items-center gap-1 bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white px-2 py-1.5 rounded-xl font-bold border border-rose-200 transition text-[11px] cursor-pointer">
+                                🗑️ ลบ
+                            </button>
+                        </td>
+                    `;
+                    tableBody.appendChild(tr);
+                });
+
+            } catch (err) {
+                console.error(err);
+                alert("เกิดข้อผิดพลาดในการโหลดตาราง: " + err.message);
+            } finally {
+                statusBox.classList.add('hidden');
+            }
+        }
+
+        function openProjectDetail(project) {
+            activeProjectId = project.id;
+            
+            document.getElementById('drawerProjectId').innerText = `#CP-${project.id}`;
+            document.getElementById('drawerCustomerName').innerText = project.customer_name || 'ไม่ระบุชื่อ';
+            
+            const locText = project.location || 'ไม่ระบุสถานที่';
+            document.getElementById('drawerLocationText').innerText = locText;
+            
+            // ปรับลิงก์นำทาง Google Maps ให้ถูกต้องตามมาตรฐาน URL
+            const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(locText)}`;
+            document.getElementById('drawerMapsBtn').setAttribute('href', mapsUrl);
+            
+            document.getElementById('drawerAreaSize').innerText = `${(project.area_size || 0).toLocaleString()} ตร.ม.`;
+            document.getElementById('drawerTotalPrice').innerText = `${(project.total_price || 0).toLocaleString()} บ.`;
+            
+            const currentGrade = project.material_grade ? project.material_grade.toUpperCase() : "";
+            const badgeContainer = document.getElementById('drawerGradeBadge');
+            if (currentGrade === "LUXURY") {
+                badgeContainer.innerHTML = `<span class="bg-purple-100 text-purple-700 font-bold px-2.5 py-1 rounded-lg text-[10px] uppercase">Luxury</span>`;
+            } else if (currentGrade === "PREMIUM" || currentGrade === "PREMIUM GRADE") {
+                badgeContainer.innerHTML = `<span class="bg-amber-100 text-amber-700 font-bold px-2.5 py-1 rounded-lg text-[10px] uppercase">Premium</span>`;
+            } else {
+                badgeContainer.innerHTML = `<span class="bg-slate-100 text-slate-600 font-bold px-2.5 py-1 rounded-lg text-[10px] uppercase">Standard</span>`;
+            }
+
+            // 🛠️ แก้ไขให้ดึงจากคอลัมน์จริง: signature_image
+            const sigImg = document.getElementById('drawerSignatureImg');
+            const noSigText = document.getElementById('noSignatureText');
+            if (project.signature_image && project.signature_image !== "NULL" && project.signature_image !== "") {
+                sigImg.src = project.signature_image;
+                sigImg.classList.remove('hidden');
+                noSigText.classList.add('hidden');
+            } else {
+                sigImg.classList.add('hidden');
+                noSigText.classList.remove('hidden');
+            }
+
+            // 🛠️ แก้ไขให้ดึงจากคอลัมน์จริง: site_image
+            const projImg = document.getElementById('drawerProjectImg');
+            const noImgText = document.getElementById('noImageText');
+            if (project.site_image && project.site_image !== "NULL" && project.site_image !== "") {
+                projImg.src = project.site_image;
+                projImg.classList.remove('hidden');
+                noImgText.classList.add('hidden');
+            } else {
+                projImg.classList.add('hidden');
+                noImgText.classList.remove('hidden');
+            }
+
+            document.getElementById('detailDrawer').classList.remove('hidden');
+        }
+
+        function closeDrawer() {
+            document.getElementById('detailDrawer').classList.add('hidden');
+        }
+
+        function goToPreviewFromDrawer() {
+            if (activeProjectId) {
+                window.location.href = `preview.html?id=${activeProjectId}`;
+            }
+        }
+
+        async function deleteProject(id, customerName) {
+            const confirmDelete = confirm(`คุณแน่ใจที่จะลบโครงการของ "${customerName}" ?`);
+            if (!confirmDelete) return;
+
+            try {
+                const { error } = await _supabase
+                    .from('customer_projects')
+                    .delete()
+                    .eq('id', Number(id));
+
+                if (error) throw error;
+                alert(`ลบข้อมูลเรียบร้อยแล้ว`);
+                closeDrawer();
+                fetchProjects(); 
+            } catch (err) {
+                alert("เกิดข้อผิดพลาด: " + err.message);
+            }
+        }
+
+        fetchProjects();
+    </script>
+</body>
+</html>

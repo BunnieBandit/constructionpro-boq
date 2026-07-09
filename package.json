@@ -1,0 +1,8 @@
+{
+  "name": "constructionpro-boq",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "node -e \"const fs=require('fs'); ['index.html','admin.html','admin_prices.html','preview.html'].forEach((file)=>{ if (!fs.existsSync(file)) throw new Error('Missing file: ' + file); }); console.log('Static site files verified.');\""
+  }
+}

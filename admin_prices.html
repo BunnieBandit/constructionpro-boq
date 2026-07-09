@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบจัดการราคากลางวัสดุแบบละเอียด - Construction Pro</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        .boq-table th, .boq-table td {
+            border: 1px solid #cbd5e1;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 font-sans antialiased text-slate-800 p-2 md:p-6">
+
+    <div class="max-w-5xl mx-auto my-6 bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-200">
+        
+        <div class="bg-slate-950 p-5 text-white flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-amber-500/30 gap-3">
+            <div class="flex items-center gap-3">
+                <div class="bg-amber-500 p-2.5 rounded-xl text-xl">⚙️</div>
+                <div>
+                    <h1 class="text-base font-black tracking-wider flex items-center gap-2">
+                        CONSTRUCTION PRO <span class="bg-amber-950 text-amber-400 text-[10px] px-2 py-0.5 rounded-md border border-amber-500/30 font-bold">BOQ MASTER PRICE</span>
+                    </h1>
+                    <p class="text-[11px] text-slate-400">ระบบตั้งค่าราคากลาง แยกโครงสร้างหมวดหมู่สลับตามประเภทงานสร้างบ้านใหม่และงานต่อเติมอย่างชัดเจน</p>
+                </div>
+            </div>
+            <a href="admin.html" class="bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer">
+                ⬅️ กลับหน้าแดชบอร์ดหลัก
+            </a>
+        </div>
+
+        <div id="connectionStatus" class="bg-emerald-50 text-emerald-800 text-xs py-2.5 text-center border-b border-emerald-100 flex items-center justify-center gap-1.5 font-bold">
+            🔄 กำลังเชื่อมต่อข้อมูลราคากลาง BOQ ล่าสุด...
+        </div>
+
+        <div class="p-5 md:p-6 space-y-6">
+
+            <div class="flex flex-wrap items-center gap-6 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+                <div class="flex items-center gap-2">
+                    <span class="text-sm font-bold text-slate-700 bg-white px-3 py-1.5 rounded-xl shadow-sm border border-slate-200">เลือกเกรด</span>
+                    <div class="flex bg-slate-200 p-1 rounded-xl gap-1">
+                        <button type="button" id="grade-STANDARD" onclick="switchGrade('STANDARD')" class="px-4 py-1.5 text-xs font-bold rounded-lg transition cursor-pointer bg-slate-900 text-white shadow-sm">standard</button>
+                        <button type="button" id="grade-PREMIUM" onclick="switchGrade('PREMIUM')" class="px-4 py-1.5 text-xs font-bold rounded-lg transition cursor-pointer text-slate-600 hover:text-slate-900">premium</button>
+                        <button type="button" id="grade-LUXURY" onclick="switchGrade('LUXURY')" class="px-4 py-1.5 text-xs font-bold rounded-lg transition cursor-pointer text-slate-600 hover:text-slate-900">luxury</button>
+                    </div>
+                </div>
+
+                <div class="flex bg-slate-200 p-1 rounded-xl gap-1 ml-auto">
+                    <button type="button" id="tab-NEW_BUILD" onclick="switchCategory('NEW_BUILD')" class="px-4 py-1.5 text-xs font-bold rounded-lg transition cursor-pointer bg-white text-slate-900 shadow-sm">🏗️ สร้างบ้านใหม่</button>
+                    <button type="button" id="tab-RENOVATION" onclick="switchCategory('RENOVATION')" class="px-4 py-1.5 text-xs font-bold rounded-lg transition cursor-pointer text-slate-500 hover:text-slate-800">🛠️ งานต่อเติม</button>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto rounded-xl shadow-sm">
+                <table class="w-full text-left border-collapse boq-table bg-white">
+                    <thead>
+                        <tr class="bg-slate-100 text-slate-800 text-xs font-bold text-center">
+                            <th class="p-3 w-16">ลำดับ</th>
+                            <th class="p-3 text-left w-1/2">รายการวัสดุ / รายการสเปกงานแยกตามประเภทงาน</th>
+                            <th class="p-3 w-28">หน่วย</th>
+                            <th class="p-3 w-36 text-amber-900 bg-amber-50">ราคาขายหน่วยละ<br>(บาท)</th>
+                            <th class="p-3 w-20">จัดการ</th>
+                        </tr>
+                    </thead>
+                    <tbody id="materialsTableBody" class="text-xs text-slate-700">
+                        </tbody>
+                </table>
+            </div>
+
+            <div class="flex justify-between items-center pt-2">
+                <div class="text-[11px] text-slate-400 font-medium space-y-0.5">
+                    <p>* แท็บ "สร้างบ้านใหม่" และ "งานต่อเติม" จะแยกโครงสร้างขั้นตอนและหมวดหมู่ออกจากกันโดยชัดเจน</p>
+                    <p>* ข้อมูลที่พิมพ์ลงไปจะถูกจดจำไว้ตลอดแม้ยกเลิกหรือเพิ่มแถวใหม่ และจะอัปเดตถาวรเมื่อกดบันทึกด้านขวา</p>
+                </div>
+                <button type="button" id="btnSaveAll" onclick="saveAllToCloud()" class="bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm px-8 py-3 rounded-xl shadow transition active:scale-95 cursor-pointer border border-slate-700">
+                    บันทึกการเปลี่ยนแปลงทั้งหมด
+                </button>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        const SUPABASE_URL = "https://uzpyuhnfajntvimgirnq.supabase.co"; 
+        const SUPABASE_ANON_KEY = "sb_publishable_lnZT1BnyKbOzSMzqT1-6JA_U6PY2uHv";
+        const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        let dbMaterialsData = [];
+        let deletedIds = []; 
+        let currentCategory = "NEW_BUILD"; 
+        let currentGrade = "STANDARD";
+
+        const newBuildCategories = [
+            "1. งานโครงสร้าง",
+            "2. งานก่อสร้างผนัง",
+            "3. งานหลังคา",
+            "4. งานประตู-หน้าต่าง",
+            "5. งานไฟฟ้าและประปา",
+            "6. งานเก็บรายละเอียด"
+        ];
+
+        const renovationCategories = [
+            "1. งานโครงสร้างเหล็กกล่อง",
+            "2. หลังคาเมทัลชีท พร้อมติดตั้ง",
+            "3. ผนังก่ออิฐฉาบปูน",
+            "4. ปูกระเบื้องพื้น",
+            "5. ค่าทาสีและเก็บงาน"
+        ];
+
+        async function loadMaterials() {
+            try {
+                const { data, error } = await _supabase
+                    .from('materials_master')
+                    .select('*')
+                    .order('id', { ascending: true });
+
+                if (error) throw error;
+                dbMaterialsData = data || [];
+                deletedIds = []; 
+                
+                document.getElementById('connectionStatus').innerText = "✅ เชื่อมต่อระบบแยกผังหมวดหมู่ สร้างบ้านใหม่ / งานต่อเติม สำเร็จ";
+            } catch (err) {
+                console.error(err);
+                document.getElementById('connectionStatus').innerText = "❌ เกิดข้อผิดพลาดในการดึงข้อมูลจาก Cloud";
+            } finally {
+                renderTable();
+            }
+        }
+
+        // ✨ ฟังก์ชันสำคัญที่เพิ่มเข้ามาใหม่: ดักเก็บค่าที่พิมพ์ไว้บนจอลงตัวแปร Memory ก่อนตารางกระพริบใหม่
+        function saveCurrentInputsToMemory() {
+            const nameInputs = document.querySelectorAll('input[id^="name-"]');
+            nameInputs.forEach(input => {
+                const idKey = input.getAttribute('data-raw-id');
+                const currentName = input.value;
+                const currentUnit = document.getElementById(`unit-${idKey}`) ? document.getElementById(`unit-${idKey}`).value : 'ตร.ม.';
+                const currentPrice = document.getElementById(`price-${idKey}`) ? parseFloat(document.getElementById(`price-${idKey}`).value) || 0 : 0;
+
+                // ไปค้นหาไอเทมนั้นในตัวแปร Array หลักแล้วเขียนทับค่าปัจจุบันลงไป
+                const originObj = dbMaterialsData.find(item => String(item.id) === String(idKey));
+                if (originObj) {
+                    originObj.item_name = currentName;
+                    originObj.unit = currentUnit;
+                    originObj.unit_price = currentPrice;
+                }
+            });
+        }
+
+        function switchCategory(categoryName) {
+            saveCurrentInputsToMemory(); // ดักเก็บค่าก่อนเปลี่ยนสลับแท็บ
+            currentCategory = categoryName;
+            ['tab-NEW_BUILD', 'tab-RENOVATION'].forEach(id => {
+                document.getElementById(id).className = id.includes(categoryName) 
+                    ? "px-4 py-1.5 text-xs font-bold rounded-lg transition cursor-pointer bg-white text-slate-900 shadow-sm"
+                    : "px-4 py-1.5 text-xs font-bold rounded-lg transition cursor-pointer text-slate-500 hover:text-slate-800";
+            });
+            renderTable();
+        }
+
+        function switchGrade(gradeName) {
+            saveCurrentInputsToMemory(); // ดักเก็บค่าก่อนสลับเกรด
+            currentGrade = gradeName;
+            ['STANDARD', 'PREMIUM', 'LUXURY'].forEach(g => {
+                document.getElementById(`grade-${g}`).className = (g === gradeName)
+                    ? "px-4 py-1.5 text-xs font-bold rounded-lg transition cursor-pointer bg-slate-900 text-white shadow-sm"
+                    : "px-4 py-1.5 text-xs font-bold rounded-lg transition cursor-pointer text-slate-600 hover:text-slate-900";
+            });
+            renderTable();
+        }
+
+        function addNewRow(categoryName) {
+            saveCurrentInputsToMemory(); // 🔥 หัวใจหลัก: กดปุ่มเพิ่มปุ๊บ สั่งจำค่าที่เคยพิมพ์ในแถวเก่าไว้ทันที!
+            
+            const newTempId = "new-" + Date.now(); 
+            const newRowObj = {
+                id: newTempId,
+                item_name: "", // ล้างค่าให้ว่างเพื่อรอให้แอดมินพิมพ์ใหม่ได้ง่ายขึ้น
+                unit: "ตร.ม.",
+                unit_price: 0,
+                category: categoryName,
+                grade: currentGrade,
+                project_type: currentCategory 
+            };
+            dbMaterialsData.push(newRowObj);
+            renderTable();
+        }
+
+        function deleteRow(id) {
+            saveCurrentInputsToMemory(); // ดักเก็บค่าแถวที่เหลือไว้ก่อนลบแถวนั้นทิ้ง
+            if (!String(id).startsWith("new-")) {
+                deletedIds.push(id); 
+            }
+            dbMaterialsData = dbMaterialsData.filter(item => item.id !== id);
+            renderTable();
+        }
+
+        function cleanCatName(str) {
+            if (!str) return "";
+            return str.replace(/^[0-9.\s]+/g, '').trim();
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('materialsTableBody');
+            tbody.innerHTML = "";
+
+            const currentCategoriesList = (currentCategory === "NEW_BUILD") ? newBuildCategories : renovationCategories;
+
+            const activeItems = dbMaterialsData.filter(item => {
+                const type = item.project_type ? String(item.project_type).trim().toUpperCase() : 'NEW_BUILD';
+                const grade = item.grade ? String(item.grade).trim().toUpperCase() : 'STANDARD';
+                
+                const matchGrade = (grade === currentGrade);
+                const matchType = (type === currentCategory);
+                
+                return matchType && matchGrade;
+            });
+
+            currentCategoriesList.forEach((cat) => {
+                const headerTr = document.createElement('tr');
+                headerTr.className = "bg-slate-50 font-bold border-y border-slate-200";
+                headerTr.innerHTML = `
+                    <td class="p-2 text-center"></td>
+                    <td class="p-2 pl-4 flex items-center justify-between gap-2">
+                        <span class="font-black text-slate-950 tracking-wide">${cat}</span>
+                        <button type="button" onclick="addNewRow('${cat}')" class="bg-emerald-500 hover:bg-emerald-600 text-white text-[10px] px-2 py-1 rounded font-bold cursor-pointer transition flex items-center gap-1 shadow-sm">
+                            ➕ เพิ่มรายการในหมวดนี้
+                        </button>
+                    </td>
+                    <td class="p-2 text-center"></td>
+                    <td class="p-2 text-center bg-amber-50/10"></td>
+                    <td class="p-2 text-center"></td>
+                `;
+                tbody.appendChild(headerTr);
+
+                const targetCleanName = cleanCatName(cat);
+                const catItems = activeItems.filter(item => {
+                    const dbCatClean = cleanCatName(item.category);
+                    return dbCatClean.includes(targetCleanName) || targetCleanName.includes(dbCatClean);
+                });
+                
+                let globalIndex = 1;
+                catItems.forEach((item) => {
+                    const tr = document.createElement('tr');
+                    tr.className = "hover:bg-slate-50/50 transition bg-white";
+                    tr.innerHTML = `
+                        <td class="p-3 text-center font-bold text-slate-400">
+                            ${globalIndex}.
+                        </td>
+                        <td class="p-1">
+                            <input type="text" id="name-${item.id}" value="${item.item_name}" data-raw-id="${item.id}" placeholder="ระบุชื่อรายการสเปกงาน..."
+                                class="w-full px-3 py-1.5 border border-transparent hover:border-slate-300 focus:border-slate-500 focus:bg-slate-50 rounded focus:outline-none font-semibold text-slate-800 transition bg-transparent">
+                        </td>
+                        <td class="p-1 text-center">
+                            <input type="text" id="unit-${item.id}" value="${item.unit || 'ตร.ม.'}" 
+                                class="w-full max-w-[85px] px-2 py-1.5 text-center border border-transparent hover:border-slate-300 focus:border-slate-500 focus:bg-slate-50 rounded focus:outline-none font-bold text-slate-500 transition bg-transparent">
+                        </td>
+                        <td class="p-1.5 text-center bg-amber-50/30">
+                            <input type="number" id="price-${item.id}" value="${item.unit_price || 0}" 
+                                class="w-full max-w-[130px] px-3 py-1.5 text-center border border-slate-300 rounded-lg focus:outline-amber-500 font-black bg-white text-slate-800 text-sm shadow-sm">
+                        </td>
+                        <td class="p-2 text-center">
+                            <button type="button" onclick="deleteRow('${item.id}')" class="text-rose-500 hover:text-rose-700 font-bold hover:bg-rose-50 px-2.5 py-1 rounded transition text-xs cursor-pointer">
+                                ❌ ลบ
+                            </button>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                    globalIndex++;
+                });
+
+                if(catItems.length === 0) {
+                    const emptyTr = document.createElement('tr');
+                    emptyTr.innerHTML = `<td colspan="5" class="p-4 text-center text-slate-400 italic bg-white">ยังไม่มีรายการวัสดุในหมวดนี้ กดปุ่มเพิ่มรายการขวาบนได้เลย</td>`;
+                    tbody.appendChild(emptyTr);
+                }
+            });
+        }
+
+        async function saveAllToCloud() {
+            saveCurrentInputsToMemory(); // บันทึกค่าล่าสุดจากหน้าจอลงตัวแปรก่อนส่งขึ้น Cloud
+
+            const btn = document.getElementById('btnSaveAll');
+            btn.innerText = "⏳ กำลังบันทึกข้อมูลโครงสร้าง...";
+            btn.disabled = true;
+
+            try {
+                if (deletedIds.length > 0) {
+                    await _supabase.from('materials_master').delete().in('id', deletedIds);
+                }
+
+                let insertRecords = [];
+                let updatePromises = [];
+
+                dbMaterialsData.forEach(item => {
+                    if (String(item.id).startsWith("new-")) {
+                        insertRecords.push({
+                            item_name: item.item_name,
+                            unit: item.unit,
+                            unit_price: item.unit_price,
+                            category: item.category, 
+                            grade: item.grade,
+                            project_type: item.project_type
+                        });
+                    } else {
+                        const up = _supabase
+                            .from('materials_master')
+                            .update({
+                                item_name: item.item_name,
+                                unit: item.unit,
+                                unit_price: item.unit_price
+                            })
+                            .eq('id', item.id);
+                        updatePromises.push(up);
+                    }
+                });
+
+                if (insertRecords.length > 0) {
+                    const { error: insErr } = await _supabase.from('materials_master').insert(insertRecords);
+                    if (insErr) throw insErr;
+                }
+
+                if (updatePromises.length > 0) {
+                    await Promise.all(updatePromises);
+                }
+
+                alert("🎉 บันทึกการอัปเดตระบบแยกหมวดหมู่และราคาเสนอขายสำเร็จเรียบร้อยแล้ว!");
+                loadMaterials(); 
+            } catch (err) {
+                console.error(err);
+                alert("❌ เกิดข้อผิดพลาดในขั้นตอนบันทึกข้อมูล: " + err.message);
+            } finally {
+                btn.innerText = "บันทึกการเปลี่ยนแปลงทั้งหมด";
+                btn.disabled = false;
+            }
+        }
+
+        window.addEventListener('load', loadMaterials);
+    </script>
+</body>
+</html>

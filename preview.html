@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ใบเสนอราคา - Construction Pro</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        @media print {
+            .no-print { display: none !important; }
+            body { background-color: white; }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 font-sans antialiased text-slate-800 p-4 md:p-8">
+
+    <div class="max-w-3xl mx-auto mb-6 bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex flex-wrap justify-between items-center gap-3 no-print">
+        <div class="flex items-center gap-2">
+            <span class="text-sm font-bold text-slate-700">📋 เมนูจัดการเอกสารสำหรับแอดมิน</span>
+        </div>
+        <div class="flex items-center gap-2">
+            <button onclick="shareToLine()" class="inline-flex items-center gap-1.5 bg-[#06C755] hover:bg-[#05b34c] text-white px-4 py-2 rounded-xl text-xs font-bold shadow-sm transition active:scale-95 cursor-pointer">
+                🟢 แชร์ลิงก์นี้ไปที่ LINE
+            </button>
+            <button onclick="window.print()" class="inline-flex items-center gap-1.5 bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-xl text-xs font-bold shadow-sm transition active:scale-95 cursor-pointer">
+                🖨️ บันทึกเป็น PDF / พิมพ์
+            </button>
+        </div>
+    </div>
+
+    <div class="max-w-3xl mx-auto bg-white p-8 md:p-12 rounded-2xl shadow-sm border border-slate-200 min-h-[900px]">
+        <div id="loadingBox" class="text-center py-20 text-slate-400 font-medium">
+            ⏳ กำลังดึงข้อมูลใบเสนอราคาจากคลาวด์...
+        </div>
+
+        <div id="quotationContent" class="hidden">
+            <div class="flex justify-between items-start border-b border-slate-200 pb-6 mb-6">
+                <div>
+                    <h1 class="text-2xl font-black text-slate-900 uppercase tracking-wide">Construction Pro</h1>
+                    <p class="text-xs text-slate-400 mt-1">ผู้เชี่ยวชาญด้านงานออกแบบและก่อสร้างครบวงจร</p>
+                </div>
+                <div class="text-right">
+                    <h2 class="text-lg font-bold text-slate-900">ใบเสนอราคา (Quotation)</h2>
+                    <p class="text-xs text-slate-500 mt-1" id="qDate">วันที่: -</p>
+                    <p class="text-xs font-bold text-indigo-600 mt-0.5" id="qId">เลขที่: # -</p>
+                </div>
+            </div>
+
+            <div class="bg-slate-50 p-4 rounded-xl border border-slate-100 mb-6 text-xs grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <h3 class="font-bold text-slate-400 uppercase tracking-wider mb-1">ข้อมูลลูกค้า</h3>
+                    <p class="text-sm font-black text-slate-900" id="cName">คุณ -</p>
+                    <p class="text-slate-600 mt-1" id="cLocation">📍 สถานที่ดำเนินงาน: -</p>
+                </div>
+                <div class="md:text-right">
+                    <h3 class="font-bold text-slate-400 uppercase tracking-wider mb-1">ข้อมูลโครงการ</h3>
+                    <p class="text-slate-700">ขนาดพื้นที่หน้างาน: <span class="font-bold text-slate-900" id="cArea">0</span> ตร.ม.</p>
+                    <p class="text-slate-700 mt-0.5">เกรดวัสดุที่เลือกใช้: <span class="font-bold text-indigo-600" id="cGrade">-</span></p>
+                </div>
+            </div>
+
+            <div class="border border-slate-200 rounded-xl overflow-hidden mb-6 text-xs">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50 border-b border-slate-200 font-bold text-slate-600">
+                            <th class="p-4">รายการงานก่อสร้างและวัสดุ</th>
+                            <th class="p-4 text-center">ขนาดพื้นที่</th>
+                            <th class="p-4 text-right">ราคาต่อหน่วย</th>
+                            <th class="p-4 text-right">ยอดรวม</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 font-medium text-slate-700">
+                        <tr>
+                            <td class="p-4">
+                                <p class="font-bold text-slate-900">งานรับเหมาออกแบบเทพื้นและเตรียมโครงสร้างวัสดุ</p>
+                                <p class="text-[11px] text-slate-400 mt-0.5">ครอบคลุมวัสดุเกรดมาตรฐานของทางบริษัทและค่าแรงช่างผู้เชี่ยวชาญ</p>
+                            </td>
+                            <td class="p-4 text-center font-bold text-slate-900"><span id="tArea">0</span> ตร.ม.</td>
+                            <td class="p-4 text-right" id="tUnitPrice">- บ.</td>
+                            <td class="p-4 text-right font-bold text-slate-900" id="tSubTotal">- บ.</td>
+                        </tr>
+                        <tr class="bg-slate-50/50 font-bold text-slate-900">
+                            <td colspan="3" class="p-4 text-right text-slate-500">รวมเป็นเงินทั้งสิ้น (สุทธิ)</td>
+                            <td class="p-4 text-right text-base text-emerald-600 font-black" id="tTotal">- บ.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="mt-12 pt-6 border-t border-slate-100 flex flex-col sm:flex-row justify-between items-center gap-6">
+                <div class="text-xs text-slate-400 text-center sm:text-left">
+                    <p>💡 ใบเสนอราคานี้ได้รับการคำนวณและตรวจสอบราคากลางผ่านระบบคลาวด์</p>
+                    <p class="mt-0.5">ข้อมูลเอกสารมีความสมบูรณ์และได้รับการรับรองจากวิศวกรผู้ดูแลโครงการ</p>
+                </div>
+                <div class="text-center bg-slate-50 p-4 rounded-xl border border-slate-200/60 w-48 shadow-2xs">
+                    <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">ลงนามอนุมัติโครงการ</p>
+                    <div class="h-16 w-full flex items-center justify-center bg-white border border-slate-100 rounded-lg p-1 mb-2">
+                        <img id="sigImg" src="" alt="Signature" class="max-h-full max-w-full object-contain hidden">
+                        <span id="noSig" class="text-[10px] text-slate-300">ไม่มีลายเซ็นแนบมา</span>
+                    </div>
+                    <p class="text-[11px] font-black text-slate-800" id="sigName">คุณ -</p>
+                    <p class="text-[9px] text-slate-400 mt-0.5">ผู้ว่าจ้าง / ผู้อนุมัติ</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const SUPABASE_URL = "https://uzpyuhnfajntvimgirnq.supabase.co"; 
+        const SUPABASE_ANON_KEY = "sb_publishable_lnZT1BnyKbOzSMzqT1-6JA_U6PY2uHv";
+        const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        const urlParams = new URLSearchParams(window.location.search);
+        const projectId = urlParams.get('id');
+
+        async function loadQuotationDetails() {
+            if (!projectId) {
+                document.getElementById('loadingBox').innerHTML = "❌ ไม่พบรหัสโครงการในลิงก์ (URL) กรุณาเปิดผ่านหน้าจัดการระบบหลังบ้านครับ";
+                return;
+            }
+
+            try {
+                const { data, error } = await _supabase
+                    .from('customer_projects')
+                    .select('*')
+                    .eq('id', Number(projectId))
+                    .single();
+
+                if (error) throw error;
+                if (!data) throw new Error("ไม่พบข้อมูลโปรเจกต์นี้ในระบบคลาวด์");
+
+                document.getElementById('qId').innerText = `เลขที่: #CP-${data.id.toString().padStart(4, '0')}`;
+                if(data.created_at) {
+                    document.getElementById('qDate').innerText = `วันที่: ${new Date(data.created_at).toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: '2-digit' })}`;
+                }
+
+                const customerName = data.customer_name || 'ไม่ระบุชื่อ';
+                document.getElementById('cName').innerText = `คุณ ${customerName}`;
+                document.getElementById('sigName').innerText = `คุณ ${customerName}`;
+                document.getElementById('cLocation').innerText = `📍 สถานที่ดำเนินงาน: ${data.location || 'ไม่ระบุสถานที่'}`;
+                
+                const area = data.area_size || 0;
+                document.getElementById('cArea').innerText = area.toLocaleString();
+                document.getElementById('tArea').innerText = area.toLocaleString();
+                
+                document.getElementById('cGrade').innerText = data.material_grade || 'Standard';
+
+                const total = data.total_price || 0;
+                document.getElementById('tTotal').innerText = `${total.toLocaleString()} บ.`;
+                document.getElementById('tSubTotal').innerText = `${total.toLocaleString()} บ.`;
+
+                const unitPrice = area > 0 ? Math.round(total / area) : 0;
+                document.getElementById('tUnitPrice').innerText = `${unitPrice.toLocaleString()} บ.`;
+
+                if (data.signature_image && data.signature_image !== 'null' && data.signature_image !== 'undefined') {
+                    const sigImg = document.getElementById('sigImg');
+                    sigImg.src = data.signature_image;
+                    sigImg.classList.remove('hidden');
+                    document.getElementById('noSig').classList.add('hidden');
+                }
+
+                document.getElementById('loadingBox').classList.add('hidden');
+                document.getElementById('quotationContent').classList.remove('hidden');
+
+            } catch (err) {
+                console.error(err);
+                document.getElementById('loadingBox').innerHTML = `❌ เกิดข้อผิดพลาด: ${err.message}`;
+            }
+        }
+
+        function shareToLine() {
+            const currentUrl = window.location.href;
+            const textMessage = `ใบเสนอราคาโครงการก่อสร้าง จาก Construction Pro\nคลิกเพื่อดูรายละเอียดเอกสาร: ${currentUrl}`;
+            window.open(`https://line.me/R/msg/text/?${encodeURIComponent(textMessage)}`, '_blank');
+        }
+
+        loadQuotationDetails();
+    </script>
+</body>
+</html>
