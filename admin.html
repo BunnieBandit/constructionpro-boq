@@ -27,35 +27,18 @@
         </div>
 
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
-            <div class="flex justify-between items-center mb-4">
+            <div class="flex justify-between items-center mb-6">
                 <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2">📁 รายชื่อโครงการทั้งหมดบน Cloud</h2>
                 <span id="projectCount" class="bg-emerald-50 text-emerald-700 text-xs font-bold px-2.5 py-1 rounded-full border border-emerald-200">0 โครงการ</span>
             </div>
 
-            <div id="tableStatus" class="hidden text-center py-6 text-xs font-medium text-slate-500">
-                กำลังดึงตารางข้อมูลโครงการล่าสุดจากระบบคลาวด์...
+            <div id="tableStatus" class="hidden text-center py-12 text-xs font-medium text-slate-500">
+                <div class="inline-block animate-spin rounded-full h-5 w-5 border-b-2 border-emerald-600 mb-2"></div>
+                <p>กำลังดึงข้อมูลโครงการล่าสุดจากระบบคลาวด์...</p>
             </div>
 
-            <div class="overflow-x-auto border border-slate-100 rounded-xl">
-                <table class="w-full text-left border-collapse text-xs">
-                    <thead>
-                        <tr class="bg-slate-50 text-slate-500 font-bold border-b border-slate-100 uppercase tracking-wider">
-                            <th class="p-4">วันที่/เวลา</th>
-                            <th class="p-4">ข้อมูลลูกค้า & สถานที่</th>
-                            <th class="p-4 text-center">พื้นที่ (ตร.ม.)</th>
-                            <th class="p-4 text-center">เกรด</th>
-                            <th class="p-4 text-right">ยอดสุทธิ (บาท)</th>
-                            <th class="p-4 text-center">รายละเอียดเชิงลึก</th>
-                            <th class="p-4 text-center text-rose-600">จัดการ</th>
-                        </tr>
-                    </thead>
-                    <tbody id="projectTableBody" class="divide-y divide-slate-100 font-medium text-slate-700">
-                        <tr>
-                            <td colspan="7" class="p-8 text-center text-slate-400">ยังไม่มีข้อมูลโครงการที่จัดเก็บในฐานข้อมูล</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
+            <div id="projectGridContainer" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+                </div>
         </div>
     </div>
 
@@ -67,7 +50,7 @@
                 
                 <div class="p-6 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
                     <div>
-                        <span id="drawerProjectId" class="text-[10px] font-bold uppercase tracking-wider bg-slate-200 text-slate-700 px-2 py-0.5 rounded-md">#CP-00</span>
+                        <span id="drawerProjectId" class="text-[10px] font-bold uppercase tracking-wider bg-slate-200 text-slate-770 px-2 py-0.5 rounded-md">#CP-00</span>
                         <h2 id="drawerCustomerName" class="text-base font-black text-slate-900 mt-1">ชื่อลูกค้า</h2>
                     </div>
                     <button onclick="closeDrawer()" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 cursor-pointer">
@@ -141,9 +124,10 @@
         let activeProjectId = null;
 
         async function fetchProjects() {
-            const tableBody = document.getElementById('projectTableBody');
+            const gridContainer = document.getElementById('projectGridContainer');
             const statusBox = document.getElementById('tableStatus');
             statusBox.classList.remove('hidden');
+            gridContainer.innerHTML = "";
             
             try {
                 const { data, error } = await _supabase
@@ -154,56 +138,80 @@
                 if (error) throw error;
 
                 document.getElementById('projectCount').innerText = `${data.length} โครงการ`;
-                tableBody.innerHTML = "";
 
                 if (data.length === 0) {
-                    tableBody.innerHTML = `<tr><td colspan="7" class="p-8 text-center text-slate-400">ไม่พบโครงการบันทึกอยู่บนคลาวด์</td></tr>`;
+                    gridContainer.innerHTML = `
+                        <div class="col-span-full bg-white border border-dashed border-slate-200 rounded-2xl p-12 text-center text-slate-400 text-xs font-medium">
+                            📁 ไม่พบโครงการบันทึกอยู่บนคลาวด์ในขณะนี้
+                        </div>`;
                     return;
                 }
 
                 data.forEach(item => {
-                    const tr = document.createElement('tr');
-                    tr.className = "hover:bg-slate-50/80 transition cursor-pointer";
-                    tr.setAttribute('onclick', `openProjectDetail(${JSON.stringify(item).replace(/"/g, '"')})`);
+                    const card = document.createElement('div');
+                    // Flowbite Style Card Design
+                    card.className = "bg-white border border-slate-200 rounded-2xl shadow-xs hover:shadow-md transition-all duration-200 flex flex-col overflow-hidden group cursor-pointer relative";
+                    card.setAttribute('onclick', `openProjectDetail(${JSON.stringify(item).replace(/"/g, '"')})`);
                     
+                    // Grade Badges
                     let gradeBadge = "";
                     const currentGrade = item.material_grade ? item.material_grade.toUpperCase() : "";
                     if (currentGrade === "LUXURY") {
-                        gradeBadge = `<span class="bg-purple-100 text-purple-700 font-bold px-2.5 py-1 rounded-lg text-[10px] uppercase">Luxury</span>`;
+                        gradeBadge = `<span class="bg-purple-100 text-purple-700 font-extrabold px-2.5 py-1 rounded-lg text-[10px] uppercase tracking-wider">Luxury</span>`;
                     } else if (currentGrade === "PREMIUM" || currentGrade === "PREMIUM GRADE") {
-                        gradeBadge = `<span class="bg-amber-100 text-amber-700 font-bold px-2.5 py-1 rounded-lg text-[10px] uppercase">Premium</span>`;
+                        gradeBadge = `<span class="bg-amber-100 text-amber-700 font-extrabold px-2.5 py-1 rounded-lg text-[10px] uppercase tracking-wider">Premium</span>`;
                     } else {
-                        gradeBadge = `<span class="bg-slate-100 text-slate-600 font-bold px-2.5 py-1 rounded-lg text-[10px] uppercase">Standard</span>`;
+                        gradeBadge = `<span class="bg-slate-100 text-slate-600 font-extrabold px-2.5 py-1 rounded-lg text-[10px] uppercase tracking-wider">Standard</span>`;
                     }
 
                     const areaSize = item.area_size ? item.area_size.toLocaleString() : '0';
                     const totalPrice = item.total_price ? item.total_price.toLocaleString() : '0';
-                    const customerName = item.customer_name || 'ไม่ระบุชื่อ';
-                    const locationText = item.location || 'ไม่ระบุสถานที่';
+                    const customerName = item.customer_name || 'ไม่ระบุชื่อลูกค้า';
+                    const locationText = item.location || 'ไม่ระบุสถานที่ตั้ง';
+                    let formattedDate = item.created_at ? new Date(item.created_at).toLocaleDateString('th-TH', { day: '2-digit', month: 'short', year: '2-digit', hour: '2-digit', minute:'2-digit' }) : 'ไม่ระบุเวลา';
 
-                    let formattedDate = item.created_at ? new Date(item.created_at).toLocaleDateString('th-TH', { hour: '2-digit', minute:'2-digit' }) : 'ไม่ระบุเวลา';
+                    // Fallback image if site_image is null or empty
+                    const defaultCoverImage = "https://images.unsplash.com/photo-1541888946425-d81bb19240f5?q=80&w=600&auto=format&fit=crop"; 
+                    const projectCover = (item.site_image && item.site_image !== "NULL" && item.site_image !== "") ? item.site_image : defaultCoverImage;
 
-                    tr.innerHTML = `
-                        <td class="p-4 text-slate-400 font-medium">${formattedDate}</td>
-                        <td class="p-4">
-                            <p class="font-black text-slate-900">${customerName}</p>
-                            <p class="text-[11px] text-slate-400 flex items-center gap-0.5 mt-0.5">📍 ${locationText}</p>
-                        </td>
-                        <td class="p-4 text-center font-bold text-slate-900">${areaSize}</td>
-                        <td class="p-4 text-center">${gradeBadge}</td>
-                        <td class="p-4 text-right font-black text-emerald-600 text-sm">${totalPrice} บ.</td>
-                        <td class="p-4 text-center" onclick="event.stopPropagation();">
-                            <button onclick='openProjectDetail(${JSON.stringify(item)})' class="inline-flex items-center gap-1 bg-sky-600 hover:bg-sky-700 text-white px-3 py-1.5 rounded-xl font-bold shadow transition active:scale-95 text-[11px] cursor-pointer">
-                                🔎 ตรวจสอบพิกัด / ดีเทล
+                    card.innerHTML = `
+                        <div class="h-44 w-full bg-slate-100 relative overflow-hidden border-b border-slate-100">
+                            <img src="${projectCover}" alt="Project Photo" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                            <div class="absolute top-3 left-3 flex flex-col gap-1.5 items-start">
+                                <span class="bg-slate-900/80 text-white font-bold text-[9px] px-2 py-0.5 rounded-md backdrop-blur-xs">#CP-${item.id}</span>
+                                ${gradeBadge}
+                            </div>
+                            <button onclick="event.stopPropagation(); deleteProject('${item.id}', '${customerName}')" class="absolute top-3 right-3 bg-white/90 hover:bg-rose-600 hover:text-white text-slate-500 p-2 rounded-xl border border-slate-200 shadow-xs transition active:scale-95 cursor-pointer" title="ลบโครงการ">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-16v1a3 3 0 003 3h10M4 7h16"></path></svg>
                             </button>
-                        </td>
-                        <td class="p-4 text-center" onclick="event.stopPropagation();">
-                            <button onclick="deleteProject('${item.id}', '${customerName}')" class="inline-flex items-center gap-1 bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white px-2 py-1.5 rounded-xl font-bold border border-rose-200 transition text-[11px] cursor-pointer">
-                                🗑️ ลบ
+                        </div>
+
+                        <div class="p-4 flex-1 flex flex-col justify-between">
+                            <div>
+                                <p class="text-[10px] font-medium text-slate-400 flex items-center gap-1 mb-1">📅 ${formattedDate}</p>
+                                <h3 class="font-black text-slate-900 text-sm line-clamp-1 group-hover:text-emerald-600 transition-colors">${customerName}</h3>
+                                <p class="text-[11px] text-slate-400 mt-1 line-clamp-2 leading-relaxed min-h-[32px]">📍 ${locationText}</p>
+                            </div>
+
+                            <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
+                                <div>
+                                    <p class="text-[9px] font-bold text-slate-400 uppercase tracking-tight">ขนาดพื้นที่</p>
+                                    <p class="text-xs font-black text-slate-800">${areaSize} <span class="text-[10px] font-normal text-slate-500">ตร.ม.</span></p>
+                                </div>
+                                <div class="text-right">
+                                    <p class="text-[9px] font-bold text-emerald-600 uppercase tracking-tight">ยอดรวมสุทธิ</p>
+                                    <p class="text-sm font-black text-emerald-600">${totalPrice} <span class="text-[10px] font-bold">บ.</span></p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="px-4 pb-4">
+                            <button onclick='event.stopPropagation(); openProjectDetail(${JSON.stringify(item)})' class="w-full inline-flex justify-center items-center gap-1 bg-slate-50 hover:bg-slate-900 hover:text-white border border-slate-200 text-slate-700 font-bold py-2 rounded-xl text-xs transition active:scale-95 cursor-pointer">
+                                🔎 ตรวจสอบดีเทล
                             </button>
-                        </td>
+                        </div>
                     `;
-                    tableBody.appendChild(tr);
+                    gridContainer.appendChild(card);
                 });
 
             } catch (err) {
@@ -223,7 +231,6 @@
             const locText = project.location || 'ไม่ระบุสถานที่';
             document.getElementById('drawerLocationText').innerText = locText;
             
-            // ปรับลิงก์นำทาง Google Maps ให้ถูกต้องตามมาตรฐาน URL
             const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(locText)}`;
             document.getElementById('drawerMapsBtn').setAttribute('href', mapsUrl);
             
@@ -240,7 +247,6 @@
                 badgeContainer.innerHTML = `<span class="bg-slate-100 text-slate-600 font-bold px-2.5 py-1 rounded-lg text-[10px] uppercase">Standard</span>`;
             }
 
-            // 🛠️ แก้ไขให้ดึงจากคอลัมน์จริง: signature_image
             const sigImg = document.getElementById('drawerSignatureImg');
             const noSigText = document.getElementById('noSignatureText');
             if (project.signature_image && project.signature_image !== "NULL" && project.signature_image !== "") {
@@ -252,7 +258,6 @@
                 noSigText.classList.remove('hidden');
             }
 
-            // 🛠️ แก้ไขให้ดึงจากคอลัมน์จริง: site_image
             const projImg = document.getElementById('drawerProjectImg');
             const noImgText = document.getElementById('noImageText');
             if (project.site_image && project.site_image !== "NULL" && project.site_image !== "") {
