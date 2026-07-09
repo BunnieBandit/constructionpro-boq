@@ -129,7 +129,6 @@
             }
         }
 
-        // ✨ ฟังก์ชันสำคัญที่เพิ่มเข้ามาใหม่: ดักเก็บค่าที่พิมพ์ไว้บนจอลงตัวแปร Memory ก่อนตารางกระพริบใหม่
         function saveCurrentInputsToMemory() {
             const nameInputs = document.querySelectorAll('input[id^="name-"]');
             nameInputs.forEach(input => {
@@ -138,7 +137,6 @@
                 const currentUnit = document.getElementById(`unit-${idKey}`) ? document.getElementById(`unit-${idKey}`).value : 'ตร.ม.';
                 const currentPrice = document.getElementById(`price-${idKey}`) ? parseFloat(document.getElementById(`price-${idKey}`).value) || 0 : 0;
 
-                // ไปค้นหาไอเทมนั้นในตัวแปร Array หลักแล้วเขียนทับค่าปัจจุบันลงไป
                 const originObj = dbMaterialsData.find(item => String(item.id) === String(idKey));
                 if (originObj) {
                     originObj.item_name = currentName;
@@ -149,7 +147,7 @@
         }
 
         function switchCategory(categoryName) {
-            saveCurrentInputsToMemory(); // ดักเก็บค่าก่อนเปลี่ยนสลับแท็บ
+            saveCurrentInputsToMemory(); 
             currentCategory = categoryName;
             ['tab-NEW_BUILD', 'tab-RENOVATION'].forEach(id => {
                 document.getElementById(id).className = id.includes(categoryName) 
@@ -160,7 +158,7 @@
         }
 
         function switchGrade(gradeName) {
-            saveCurrentInputsToMemory(); // ดักเก็บค่าก่อนสลับเกรด
+            saveCurrentInputsToMemory(); 
             currentGrade = gradeName;
             ['STANDARD', 'PREMIUM', 'LUXURY'].forEach(g => {
                 document.getElementById(`grade-${g}`).className = (g === gradeName)
@@ -171,12 +169,12 @@
         }
 
         function addNewRow(categoryName) {
-            saveCurrentInputsToMemory(); // 🔥 หัวใจหลัก: กดปุ่มเพิ่มปุ๊บ สั่งจำค่าที่เคยพิมพ์ในแถวเก่าไว้ทันที!
+            saveCurrentInputsToMemory(); 
             
             const newTempId = "new-" + Date.now(); 
             const newRowObj = {
                 id: newTempId,
-                item_name: "", // ล้างค่าให้ว่างเพื่อรอให้แอดมินพิมพ์ใหม่ได้ง่ายขึ้น
+                item_name: "", 
                 unit: "ตร.ม.",
                 unit_price: 0,
                 category: categoryName,
@@ -188,11 +186,13 @@
         }
 
         function deleteRow(id) {
-            saveCurrentInputsToMemory(); // ดักเก็บค่าแถวที่เหลือไว้ก่อนลบแถวนั้นทิ้ง
+            saveCurrentInputsToMemory(); 
+            
+            // ปรับแก้เงื่อนไขเช็คให้แปลงเป็น String ทั้งคู่เพื่อแก้บั๊กประเภทข้อมูลไม่ตรงกัน (Number vs String)
             if (!String(id).startsWith("new-")) {
                 deletedIds.push(id); 
             }
-            dbMaterialsData = dbMaterialsData.filter(item => item.id !== id);
+            dbMaterialsData = dbMaterialsData.filter(item => String(item.id) !== String(id));
             renderTable();
         }
 
@@ -279,7 +279,7 @@
         }
 
         async function saveAllToCloud() {
-            saveCurrentInputsToMemory(); // บันทึกค่าล่าสุดจากหน้าจอลงตัวแปรก่อนส่งขึ้น Cloud
+            saveCurrentInputsToMemory(); 
 
             const btn = document.getElementById('btnSaveAll');
             btn.innerText = "⏳ กำลังบันทึกข้อมูลโครงสร้าง...";
