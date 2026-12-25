@@ -30,9 +30,9 @@ async function readSourceRows() {
 
 function decodeImage(dataUrl, expectedMime, projectId, column) {
   if (typeof dataUrl !== "string") throw new Error(`Missing source image: project ${projectId} / ${column}.`);
-  const match = dataUrl.match(/^data:(image\\/(?:png|jpeg));base64,([A-Za-z0-9+/=\\r\\n]+)$/);
+  const match = dataUrl.match(/^data:(image\/(?:png|jpeg));base64,([A-Za-z0-9+/=\r\n]+)$/);
   if (!match || match[1] !== expectedMime) throw new Error(`Unexpected image data format: project ${projectId} / ${column}.`);
-  const bytes = Buffer.from(match[2].replace(/\\s/g, ""), "base64");
+  const bytes = Buffer.from(match[2].replace(/\s/g, ""), "base64");
   if (!bytes.length) throw new Error(`Empty image data: project ${projectId} / ${column}.`);
   if (expectedMime === "image/png") {
     if (bytes.length < 8 || bytes.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a") {
