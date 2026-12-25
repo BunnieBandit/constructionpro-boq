@@ -1,0 +1,113 @@
+name: Fix 6c verification and ZIP
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-and-package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check Fix 6c JavaScript syntax
+        run: node --check js/storage-test.js
+
+      - name: Run repository build check
+        run: npm run build
+
+      - name: Test Fix 6c assertions with isolated mocks
+        shell: bash
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const vm = require('node:vm');
+          const assert = require('node:assert/strict');
+          const source = fs.readFileSync('js/storage-test.js', 'utf8');
+
+          function extractFunction(text, marker) {
+            const start = text.indexOf(marker);
+            assert.notEqual(start, -1, 'Function not found: ' + marker);
+            const open = text.indexOf('{', start);
+            let depth = 0, quote = null, escaped = false;
+            for (let i = open; i < text.length; i++) {
+              const ch = text[i];
+              if (quote) {
+                if (escaped) escaped = false;
+                else if (ch === '\\\\') escaped = true;
+                else if (ch === quote) quote = null;
+                continue;
+              }
+              if (ch === "'" || ch === '"' || ch === '`') { quote = ch; continue; }
+              if (ch === '{') depth++;
+              if (ch === '}' && --depth === 0) return text.slice(start, i + 1);
+            }
+            throw new Error('Unclosed function: ' + marker);
+          }
+
+          const fnSource = extractFunction(source, 'async function mustReject(');
+          async function runCase(label, error, present, expected, wanted) {
+            let recorded = null;
+            let markedNotCreated = false;
+            const sandbox = {
+              newPath: () => 'mock/test.txt',
+              upload: async () => ({ error }),
+              exists: async () => present,
+              text: (value) => String(value),
+              record: (...args) => { recorded = args; },
+              notCreated: () => { markedNotCreated = true; }
+            };
+            vm.runInNewContext(fnSource, sandbox);
+            await sandbox.mustReject('case', {}, 'txt', /expected/i);
+            assert.equal(recorded[4], wanted, label + ' status');
+            assert.equal(markedNotCreated, expected && present === false, label + ' registry marker');
+          }
+
+          (async () => {
+            await runCase('expected rejection + absent file', new Error('expected policy denial'), false, true, 'PASS');
+            await runCase('expected rejection + file exists', new Error('expected policy denial'), true, false, 'FAIL');
+            await runCase('expected rejection + unknown existence', new Error('expected policy denial'), null, false, 'NOT TESTED');
+            await runCase('unexpected rejection', new Error('network timeout'), false, false, 'NOT TESTED');
+            await runCase('upload unexpectedly succeeds', null, false, false, 'FAIL');
+
+            // Static guards for per-user result reset and file-registry retention.
+            assert.match(source, /if \(button === run\)\s*\{[\s\S]*?key\.startsWith\(\x60\$\{ctx\.user\.id\}\|\x60\)/,
+              'run clears only current-user result keys');
+            assert.match(source, /round\.files\s*=\s*round\.files\.filter/,
+              'existing registry cleanup remains explicit');
+            assert.match(fnSource, /if \(present === false\) notCreated\(path\)/,
+              'only confirmed absent paths are marked not-created');
+            console.log('PASS: actual mustReject function mock scenarios (5/5)');
+            console.log('PASS: source guards for per-user reset and file registry');
+          })().catch((error) => { console.error(error); process.exit(1); });
+          NODE
+
+      - name: Create Fix 6c project ZIP
+        run: |
+          zip -r constructionpro-boq-step1-2-fix6c.zip . \
+            -x ".git/*" "*/.git/*" "node_modules/*" "*/node_modules/*" \
+               "constructionpro-boq-step1-2-fix*.zip" "*.zip"
+
+      - name: Verify ZIP archive
+        run: |
+          test -s constructionpro-boq-step1-2-fix6c.zip
+          unzip -t constructionpro-boq-step1-2-fix6c.zip
+          unzip -l constructionpro-boq-step1-2-fix6c.zip
+
+      - name: Upload ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: constructionpro-boq-step1-2-fix6c
+          path: constructionpro-boq-step1-2-fix6c.zip
+          if-no-files-found: error
+          retention-days: 30
