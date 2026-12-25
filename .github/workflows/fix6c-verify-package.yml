@@ -70,7 +70,7 @@ jobs:
             vm.runInNewContext(fnSource, sandbox);
             await sandbox.mustReject('case', {}, 'txt', /expected/i);
             assert.equal(recorded[4], wanted, label + ' status');
-            assert.equal(markedNotCreated, expected && present === false, label + ' registry marker');
+            assert.equal(markedNotCreated, present === false, label + ' registry marker');
           }
 
           (async () => {
