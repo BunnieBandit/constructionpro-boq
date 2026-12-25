@@ -1,0 +1,17 @@
+<!DOCTYPE html><html lang="th"><head><title>Storage Security Test</title>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<style type="text/tailwindcss">
+body{@apply bg-slate-50 text-slate-800 p-4 max-w-5xl mx-auto text-sm}
+h1{@apply text-xl font-bold my-3} button{@apply bg-slate-900 text-white rounded-lg px-4 py-2 m-1 cursor-pointer disabled:opacity-40}
+input{@apply block w-full border border-slate-300 rounded-lg p-2 my-2 bg-white} td,th{@apply border border-slate-200 p-2 text-left align-top}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script></head><body>
+<h1>Storage Security Test (TEST-SEC-001)</h1>
+<pre id="info" class="whitespace-pre-wrap bg-white border border-slate-200 rounded-lg p-3">กำลังตรวจสอบ...</pre>
+<button id="run" disabled>รันการทดสอบของบัญชีนี้</button><button id="fixture" disabled>สร้างไฟล์ Fixture</button><button id="clean" disabled>Cleanup</button><button id="reset">เริ่มรอบใหม่</button><button id="out">ออกจากระบบ</button>
+<p id="summary" class="font-bold my-3"></p>
+<div class="overflow-x-auto"><table class="w-full bg-white"><thead><tr><th>กลุ่ม</th><th>Test Name</th><th>User Role</th><th>Expected</th><th>Actual</th><th>Status</th><th>Error</th></tr></thead><tbody id="rows"></tbody></table></div>
+<h2 class="font-bold mt-4">ไฟล์ทดสอบที่ยังค้าง</h2><ul id="files" class="break-all"></ul>
+<script src="js/supabase-client.js"></script><script src="js/auth.js"></script><script src="js/storage-test.js"></script>
+</body></html>
