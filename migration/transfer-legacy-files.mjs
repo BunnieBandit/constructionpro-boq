@@ -8,7 +8,15 @@ const EXPECTED_SITE_IMAGE_IDS = new Set([6, 8, 10, 11, 12, 13, 14]);
 
 const oldKey = process.env.OLD_SUPABASE_SERVICE_ROLE_KEY;
 const newKey = process.env.NEW_SUPABASE_SERVICE_ROLE_KEY;
-if (!oldKey || !newKey) throw new Error("Required GitHub Actions secrets are missing.");
+
+function validateSecret(name, value) {
+  if (!value) throw new Error(`${name} is missing.`);
+  if (!/^[\\x21-\\x7E]+$/.test(value)) {
+    throw new Error(`${name} contains whitespace or non-ASCII characters. Re-enter this GitHub Actions secret using only the exact Supabase service_role/secret key value; do not include labels, quotes, or extra text. The secret value was not printed.`);
+  }
+}
+validateSecret("OLD_SUPABASE_SERVICE_ROLE_KEY", oldKey);
+validateSecret("NEW_SUPABASE_SERVICE_ROLE_KEY", newKey);
 
 const sha256 = (buffer) => createHash("sha256").update(buffer).digest("hex");
 const headers = (key) => ({ apikey: key, Authorization: `Bearer ${key}` });
