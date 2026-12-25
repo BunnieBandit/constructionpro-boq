@@ -94,20 +94,24 @@ jobs:
 
       - name: Create Fix 6c project ZIP
         run: |
-          zip -r constructionpro-boq-step1-2-fix6c.zip . \
-            -x ".git/*" "*/.git/*" "node_modules/*" "*/node_modules/*" \
-               "constructionpro-boq-step1-2-fix*.zip" "*.zip"
+          zip -r /tmp/constructionpro-boq-step1-2-fix6c.zip . \
+            -x ".git/*" "*/.git/*" "node_modules/*" "*/node_modules/*" "*.zip"
+          mkdir -p dist
+          mv /tmp/constructionpro-boq-step1-2-fix6c.zip dist/constructionpro-boq-step1-2-fix6c.zip
 
       - name: Verify ZIP archive
         run: |
-          test -s constructionpro-boq-step1-2-fix6c.zip
-          unzip -t constructionpro-boq-step1-2-fix6c.zip
-          unzip -l constructionpro-boq-step1-2-fix6c.zip
+          test -s dist/constructionpro-boq-step1-2-fix6c.zip
+          unzip -t dist/constructionpro-boq-step1-2-fix6c.zip
+          unzip -l dist/constructionpro-boq-step1-2-fix6c.zip
+          unzip -Z1 dist/constructionpro-boq-step1-2-fix6c.zip | grep -qx 'js/storage-test.js'
+          unzip -Z1 dist/constructionpro-boq-step1-2-fix6c.zip | grep -qx 'js/storage-test.js.before-fix6c.bak'
+          unzip -Z1 dist/constructionpro-boq-step1-2-fix6c.zip | grep -qx 'fix6c.diff'
 
       - name: Upload ZIP artifact
         uses: actions/upload-artifact@v4
         with:
           name: constructionpro-boq-step1-2-fix6c
-          path: constructionpro-boq-step1-2-fix6c.zip
+          path: dist/constructionpro-boq-step1-2-fix6c.zip
           if-no-files-found: error
           retention-days: 30
