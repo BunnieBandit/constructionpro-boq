@@ -104,9 +104,9 @@ jobs:
           test -s dist/constructionpro-boq-step1-2-fix6c.zip
           unzip -t dist/constructionpro-boq-step1-2-fix6c.zip
           unzip -l dist/constructionpro-boq-step1-2-fix6c.zip
-          unzip -Z1 dist/constructionpro-boq-step1-2-fix6c.zip | grep -qx 'js/storage-test.js'
-          unzip -Z1 dist/constructionpro-boq-step1-2-fix6c.zip | grep -qx 'js/storage-test.js.before-fix6c.bak'
-          unzip -Z1 dist/constructionpro-boq-step1-2-fix6c.zip | grep -qx 'fix6c.diff'
+          unzip -Z1 dist/constructionpro-boq-step1-2-fix6c.zip | sed 's#^\\./##' | grep -qx 'js/storage-test.js'
+          unzip -Z1 dist/constructionpro-boq-step1-2-fix6c.zip | sed 's#^\\./##' | grep -qx 'js/storage-test.js.before-fix6c.bak'
+          unzip -Z1 dist/constructionpro-boq-step1-2-fix6c.zip | sed 's#^\\./##' | grep -qx 'fix6c.diff'
 
       - name: Upload ZIP artifact
         uses: actions/upload-artifact@v4
