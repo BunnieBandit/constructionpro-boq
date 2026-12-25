@@ -48,9 +48,26 @@ async function same(path, blob) {
 async function mustReject(name, blob, ext, pattern) {
   const path = newPath(ext, 'negative');
   const { error } = await upload(path, blob);
-  const status = !error ? 'FAIL' : pattern.test(text(error)) ? 'PASS' : 'NOT TESTED';
-  record('Negative', name, 'ถูกปฏิเสธ', error ? 'อัปโหลดไม่สำเร็จ' : 'อัปโหลดสำเร็จ', status, error);
-  if (error && (await exists(path)) === false) notCreated(path);
+  const present = await exists(path);
+  let status = 'NOT TESTED';
+  let actual = error ? 'อัปโหลดไม่สำเร็จ' : 'อัปโหลดสำเร็จ';
+
+  if (!error) {
+    status = 'FAIL';
+  } else if (!pattern.test(text(error))) {
+    status = 'NOT TESTED';
+  } else if (present === false) {
+    status = 'PASS';
+  } else if (present === true) {
+    status = 'FAIL';
+    actual += ' (พบไฟล์อยู่จริง)';
+  } else {
+    status = 'NOT TESTED';
+    actual += ' (ตรวจการมีอยู่ของไฟล์ไม่ได้)';
+  }
+
+  record('Negative', name, 'API ปฏิเสธตามรูปแบบที่คาด และไม่มีไฟล์อยู่จริง', actual, status, error);
+  if (present === false) notCreated(path);
 }
 
 async function ownTests() {
@@ -162,7 +179,15 @@ function action(button, question, work) {
         if (button !== clean) return location.reload();
         return report(0, [], load().files.filter((f) => inRound(f, 'fixture')).map((f) => f.path), 'หยุด: ตรวจสอบสิทธิ์ไม่ได้');
       }
-      ctx = now; round = load(); await work();
+      ctx = now; round = load();
+      // ล้างเฉพาะผลของบัญชีนี้ก่อนเริ่มรอบทดสอบใหม่ ป้องกัน PASS เก่าค้างเมื่อหยุดกลางคัน
+      if (button === run) {
+        for (const key of Object.keys(round.results || {})) {
+          if (key.startsWith(`${ctx.user.id}|`)) delete round.results[key];
+        }
+        save();
+      }
+      await work();
     } catch (e) { alert('การทดสอบหยุดกลางคัน: ' + e.message + '\nตรวจรายการไฟล์ค้างด้านล่าง'); }
     finally { buttons(); reset.disabled = out.disabled = false; }
   };
