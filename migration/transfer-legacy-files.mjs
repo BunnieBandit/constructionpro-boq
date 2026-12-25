@@ -48,6 +48,11 @@ async function readExisting(path) {
   const url = new URL(`/storage/v1/object/authenticated/${BUCKET}/${path.split("/").map(encodeURIComponent).join("/")}`, NEW_URL);
   const response = await fetch(url, { headers: headers(newKey) });
   if (response.status === 404) return null;
+  if (response.status === 400) {
+    const detail = await response.text();
+    if (/object not found|not found/i.test(detail)) return null;
+    throw new Error(`Target object check failed for ${path} (HTTP 400).`);
+  }
   if (!response.ok) throw new Error(`Target object check failed for ${path} (HTTP ${response.status}).`);
   return Buffer.from(await response.arrayBuffer());
 }
