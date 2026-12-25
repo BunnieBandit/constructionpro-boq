@@ -11,7 +11,7 @@ const newKey = process.env.NEW_SUPABASE_SERVICE_ROLE_KEY;
 
 function validateSecret(name, value) {
   if (!value) throw new Error(`${name} is missing.`);
-  if (!/^[\\x21-\\x7E]+$/.test(value)) {
+  if (!/^[\x21-\x7E]+$/.test(value)) {
     throw new Error(`${name} contains whitespace or non-ASCII characters. Re-enter this GitHub Actions secret using only the exact Supabase service_role/secret key value; do not include labels, quotes, or extra text. The secret value was not printed.`);
   }
 }
