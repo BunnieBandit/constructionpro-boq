@@ -10,6 +10,21 @@ const folder = () => `${ctx.project.company_id}/${ctx.project.id}/documents`;
 const owned = (p) => p.startsWith(`${folder()}/sectest-`);
 const text = (e) => e ? `${e.statusCode || e.status || ''} ${e.message || ''}`.trim() : '';
 const RLS = /row-level security/i, DUP = /already exists|duplicate|409/i, MIME = /mime type|415/i, SIZE = /maximum allowed size|too large|413/i;
+const TEST_CASES = [
+  ['Upload', 'Upload ไฟล์ทดสอบ', 'อัปโหลดไฟล์ทดสอบได้'],
+  ['Download', 'Download ไฟล์เดิม', 'ดาวน์โหลดไฟล์ที่อัปโหลดได้'],
+  ['Download', 'ข้อมูลตรงกับต้นฉบับ', 'ข้อมูลที่ดาวน์โหลดตรงกับต้นฉบับ'],
+  ['Delete', 'Delete ไฟล์ของรอบนี้', 'ลบไฟล์ทดสอบของรอบนี้ได้'],
+  ['Negative', 'ปฏิเสธ MIME ที่ไม่อนุญาต', 'API ปฏิเสธ MIME ที่ไม่อนุญาต'],
+  ['Negative', 'ปฏิเสธไฟล์เกิน 50 MB', 'API ปฏิเสธไฟล์เกินขนาด'],
+  ['Negative', 'อัปโหลดซ้ำ path เดิม (upsert: false)', 'ปฏิเสธการเขียนทับและไฟล์เดิมไม่เปลี่ยน'],
+  ['Negative', 'บัญชีไม่มีสิทธิ์เขียน Upload ไม่ได้', 'บัญชีที่ไม่มีสิทธิ์เขียนถูกปฏิเสธ'],
+  ['Download', 'อ่านไฟล์ของผู้อื่นในโครงการเดียวกัน', 'อ่าน Fixture ของบัญชีอื่นได้ตาม Policy'],
+  ['Negative', 'ลบไฟล์ของผู้อื่นไม่ได้', 'ไฟล์ของบัญชีอื่นยังคงอยู่'],
+  ['Negative', 'เขียนทับด้วย upsert: true', 'ไม่ทดสอบการเขียนทับตามข้อกำหนด'],
+  ['Negative', 'แก้ไขไฟล์ของผู้อื่น', 'ไม่ทดลองเขียนทับไฟล์ของผู้อื่น'],
+  ['Negative', 'เข้าถึงไฟล์โครงการอื่น', 'ไม่ทดสอบข้ามโครงการในชุดนี้']
+];
 
 function record(group, name, expected, actual, status, error) {
   round.results[`${ctx.user.id}|${name}`] = { group, name, role: ctx.role, expected, actual, status, error: text(error) };
@@ -17,16 +32,35 @@ function record(group, name, expected, actual, status, error) {
 }
 const skip = (group, name, why) => record(group, name, '-', why, 'NOT TESTED');
 
-// true = มีไฟล์, false = ไม่มี, null = ตรวจไม่ได้
+// เตรียมผลครบทุกกรณีเป็น NOT TESTED ก่อนเริ่ม เพื่อไม่ให้รายการหายเมื่อหยุดกลางคัน
+function seedRunResults(userId) {
+  if (!userId) return;
+  for (const key of Object.keys(round.results || {})) {
+    if (key.startsWith(`${userId}|`)) delete round.results[key];
+  }
+  for (const [group, name, expected] of TEST_CASES) {
+    round.results[`${userId}|${name}`] = {
+      group, name, role: ctx?.role || 'ไม่ทราบ',
+      expected, actual: 'ยังไม่ได้เริ่มทดสอบ',
+      status: 'NOT TESTED', error: ''
+    };
+  }
+  save();
+}
+
+// true = มีไฟล์, false = ยืนยันว่าไม่มีจาก 404, null = ตรวจไม่ได้.
+// ใช้ download แทน list: รายการว่างจาก list ไม่ได้พิสูจน์ว่าไฟล์ไม่มีหรือไม่มีสิทธิ์อ่าน
 async function exists(path) {
-  const i = path.lastIndexOf('/'), name = path.slice(i + 1);
-  const { data, error } = await store().list(path.slice(0, i), { search: name });
-  return error ? null : data.some((f) => f.name === name);
+  const { data, error } = await store().download(path);
+  if (!error) return data ? true : null;
+  const status = Number(error.statusCode || error.status);
+  const message = String(error.message || error.error || '');
+  return status === 404 && /not found/i.test(message) ? false : null;
 }
 const forget = (path) => { round.files = round.files.filter((f) => f.path !== path); save(); };
 const tag = (kind) => (kind === 'fixture' ? 'fx' : kind);
 // ตรวจชนิด runId และ path ทั้งหมดก่อนสั่งลบ
-const inRound = (f, kind) => f.kind === kind && f.runId === round.runId && !f.notCreated &&
+const inRound = (f, kind) => !!f && f.kind === kind && f.runId === round.runId && !f.notCreated &&
   new RegExp(`^${folder()}/sectest-${tag(kind)}-${round.runId}-[0-9a-f-]{36}\\.(pdf|txt)$`).test(f.path);
 const removed = (res, path) => !res.error && !!res.data?.some((o) => o.name === path);
 // อัปโหลดไม่สำเร็จ: ติดป้ายไว้ ไม่เอาออกจากทะเบียน
@@ -78,6 +112,7 @@ async function ownTests() {
     writerOnly.forEach((n) => skip('Negative', n, 'ต้องใช้บัญชีที่อัปโหลดได้'));
     return mustReject('บัญชีไม่มีสิทธิ์เขียน Upload ไม่ได้', pdf(), 'pdf', RLS);
   }
+  skip('Negative', 'บัญชีไม่มีสิทธิ์เขียน Upload ไม่ได้', 'บัญชีนี้มีสิทธิ์เขียน จึงไม่ใช่กรณีทดสอบ');
   const blob = pdf(), path = newPath('pdf', 'positive');
   const up = await upload(path, blob);
   record('Upload', names[0][1], 'สำเร็จ', up.error ? 'ไม่สำเร็จ' : 'สำเร็จ', up.error ? 'FAIL' : 'PASS', up.error);
@@ -174,19 +209,18 @@ function action(button, question, work) {
     if (!confirm(question)) return;
     [run, fixture, clean, reset, out].forEach((b) => (b.disabled = true));
     try {
+      // ล้าง PASS เก่าของบัญชีเดิมและเตรียม NOT TESTED ให้ครบก่อนตรวจ session
+      // หาก getContext ล้มเหลว ผลรอบก่อนจะไม่ค้างเป็น PASS
+      if (button === run) {
+        round = load();
+        seedRunResults(ctx?.user?.id);
+      }
       const now = await getContext(); // ตรวจบัญชีและบทบาทซ้ำ เผื่อมีการสลับบัญชีในแท็บอื่น
-      if (!now?.allowed || now.user.id !== ctx.user.id) {
+      if (!now?.allowed || now.errors?.length || now.user.id !== ctx.user.id) {
         if (button !== clean) return location.reload();
         return report(0, [], load().files.filter((f) => inRound(f, 'fixture')).map((f) => f.path), 'หยุด: ตรวจสอบสิทธิ์ไม่ได้');
       }
       ctx = now; round = load();
-      // ล้างเฉพาะผลของบัญชีนี้ก่อนเริ่มรอบทดสอบใหม่ ป้องกัน PASS เก่าค้างเมื่อหยุดกลางคัน
-      if (button === run) {
-        for (const key of Object.keys(round.results || {})) {
-          if (key.startsWith(`${ctx.user.id}|`)) delete round.results[key];
-        }
-        save();
-      }
       await work();
     } catch (e) { alert('การทดสอบหยุดกลางคัน: ' + e.message + '\nตรวจรายการไฟล์ค้างด้านล่าง'); }
     finally { buttons(); reset.disabled = out.disabled = false; }
