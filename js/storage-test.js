@@ -162,7 +162,7 @@ async function makeFixture() {
 function report(done, left, unknown, why = '') {
   let box = document.getElementById('cleanupReport');
   if (!box) { box = Object.assign(document.createElement('pre'), { id: 'cleanupReport', className: 'whitespace-pre-wrap break-all' }); files.before(box); }
-  box.textContent = [`Cleanup: สำเร็จ ${done} | ค้าง ${left.length} | NOT VERIFIED ${unknown.length}`, why,
+  box.textContent = [`ยืนยันว่าไม่มีไฟล์แล้ว ${done} | ค้าง ${left.length} | NOT VERIFIED ${unknown.length}`, why,
     ...left.map((p) => 'ค้าง: ' + p), ...unknown.map((p) => 'NOT VERIFIED: ' + p)].filter(Boolean).join('\n');
 }
 async function cleanup() {
@@ -179,13 +179,15 @@ async function cleanup() {
       if (f.creator !== now.user.id && !now.isAdmin) { left.push(f.path); continue; }
       const before = await exists(f.path);
       if (before === null) return stop('ตรวจรายการไฟล์ไม่ได้');
-      if (!before) { unknown.push(f.path); continue; }
+      // หากไม่พบไฟล์ตั้งแต่ก่อนลบ ก็ถือว่าสภาพปลายทางถูกต้องแล้ว
+      if (before === false) { done++; forget(f.path); continue; }
       const res = await store().remove([f.path]);
       const after = await exists(f.path);
       if (after === null || !(await permitted())) return stop('ยืนยันหลังลบไม่ได้');
-      if (after) left.push(f.path);
-      else if (removed(res, f.path)) { done++; forget(f.path); }
-      else unknown.push(f.path);
+      // ผลตรวจหลังลบเป็นหลัก: false = ยืนยันว่าไม่มีไฟล์แล้ว
+      // ไม่บังคับให้ remove() ต้องคืน data ในรูปแบบใดรูปแบบหนึ่ง
+      if (after === false) { done++; forget(f.path); }
+      else left.push(f.path);
     } catch (e) { return stop(e.message); }
   }
   report(done, left, unknown);
