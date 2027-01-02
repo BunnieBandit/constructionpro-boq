@@ -9,7 +9,7 @@ const save = () => { localStorage.setItem(KEY, JSON.stringify(round)); render();
 const folder = () => `${ctx.project.company_id}/${ctx.project.id}/documents`;
 const owned = (p) => p.startsWith(`${folder()}/sectest-`);
 const text = (e) => e ? `${e.statusCode || e.status || ''} ${e.message || ''}`.trim() : '';
-const RLS = /row-level security/i, DUP = /already exists|duplicate|409/i, MIME = /mime type|415/i, SIZE = /maximum allowed size|too large|413|payload too large|entity too large|exceeds? .*size/i;
+const RLS = /row-level security/i, DUP = /already exists|duplicate|409/i, MIME = /mime type|415/i, SIZE = /maximum allowed size|maximum file size|file size limit|too large|413|payload too large|request entity too large|entity too large|exceeds? .*size/i;
 const TEST_CASES = [
   ['Upload', 'Upload ไฟล์ทดสอบ', 'อัปโหลดไฟล์ทดสอบได้'],
   ['Download', 'Download ไฟล์เดิม', 'ดาวน์โหลดไฟล์ที่อัปโหลดได้'],
@@ -155,11 +155,24 @@ async function ownTests() {
   } catch (e) {
     record('Negative', writerOnly[0], 'API ปฏิเสธ MIME และไม่มีไฟล์อยู่จริง', 'ทดสอบไม่สมบูรณ์', 'NOT TESTED', e);
   }
+  // บันทึกสถานะเริ่มต้นก่อนสร้าง Blob ขนาดใหญ่ เพื่อให้แยกได้ว่า
+  // ไม่เริ่มสร้างไฟล์, สร้างไฟล์ไม่ได้, หรือส่งคำขอแล้วแต่ API ตอบกลับอย่างไร
+  record('Negative', writerOnly[1], 'API ปฏิเสธไฟล์เกินขนาดและไม่มีไฟล์อยู่จริง',
+    'กำลังเตรียมไฟล์ทดสอบขนาดเกิน 50 MB', 'NOT TESTED');
+  let oversized;
   try {
-    const oversized = new Blob([new Uint8Array(MAX), new Uint8Array(1)], { type: 'application/pdf' });
+    oversized = new Blob([new Uint8Array(MAX + 1)], { type: 'application/pdf' });
+    if (oversized.size !== MAX + 1) throw new Error(`สร้างไฟล์ได้ ${oversized.size} bytes ไม่ตรงกับที่ต้องการ ${MAX + 1} bytes`);
+  } catch (e) {
+    record('Negative', writerOnly[1], 'API ปฏิเสธไฟล์เกินขนาดและไม่มีไฟล์อยู่จริง',
+      'สร้างไฟล์ทดสอบไม่ได้ (ยังไม่ได้ส่งคำขอไป Storage)', 'NOT TESTED', e);
+    return;
+  }
+  try {
     await mustReject(writerOnly[1], oversized, 'pdf', SIZE);
   } catch (e) {
-    record('Negative', writerOnly[1], 'API ปฏิเสธไฟล์เกินขนาดและไม่มีไฟล์อยู่จริง', 'อุปกรณ์หรือเบราว์เซอร์ไม่สามารถทดสอบต่อได้', 'NOT TESTED', e);
+    record('Negative', writerOnly[1], 'API ปฏิเสธไฟล์เกินขนาดและไม่มีไฟล์อยู่จริง',
+      'ส่งคำขอหรือยืนยันผลไม่สำเร็จ', 'NOT TESTED', e);
   }
 }
 
