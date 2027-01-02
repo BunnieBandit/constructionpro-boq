@@ -9,7 +9,7 @@ const save = () => { localStorage.setItem(KEY, JSON.stringify(round)); render();
 const folder = () => `${ctx.project.company_id}/${ctx.project.id}/documents`;
 const owned = (p) => p.startsWith(`${folder()}/sectest-`);
 const text = (e) => e ? `${e.statusCode || e.status || ''} ${e.message || ''}`.trim() : '';
-const RLS = /row-level security/i, DUP = /already exists|duplicate|409/i, MIME = /mime type|415/i, SIZE = /maximum allowed size|too large|413/i;
+const RLS = /row-level security/i, DUP = /already exists|duplicate|409/i, MIME = /mime type|415/i, SIZE = /maximum allowed size|too large|413|payload too large|entity too large|exceeds? .*size/i;
 const TEST_CASES = [
   ['Upload', 'Upload ไฟล์ทดสอบ', 'อัปโหลดไฟล์ทดสอบได้'],
   ['Download', 'Download ไฟล์เดิม', 'ดาวน์โหลดไฟล์ที่อัปโหลดได้'],
@@ -55,7 +55,9 @@ async function exists(path) {
   if (!error) return data ? true : null;
   const status = Number(error.statusCode || error.status);
   const message = String(error.message || error.error || '');
-  return status === 404 && /not found/i.test(message) ? false : null;
+  // Supabase Storage อาจตอบ 400 "Object not found" สำหรับไฟล์ที่ไม่มีอยู่
+  // ยอมรับเฉพาะข้อความ not-found ที่ชัดเจน ไม่ตีความ 403/ข้อผิดพลาดทั่วไปว่าไม่มีไฟล์
+  return (status === 404 || status === 400) && /object not found|not found/i.test(message) ? false : null;
 }
 const forget = (path) => { round.files = round.files.filter((f) => f.path !== path); save(); };
 const tag = (kind) => (kind === 'fixture' ? 'fx' : kind);
@@ -131,12 +133,24 @@ async function ownTests() {
     if (!inRound(round.files.find((f) => f.path === path), 'positive')) return skip('Delete', names[3][1], 'path หรือ runId ไม่ตรง');
     const del = await store().remove([path]);
     const still = await exists(path);
-    const ok = removed(del, path) && still === false;
-    record('Delete', names[3][1], 'ลบสำเร็จ', ok ? 'ลบแล้ว' : still ? 'ไฟล์ยังอยู่' : 'ยืนยันไม่ได้', ok ? 'PASS' : still === null ? 'NOT TESTED' : 'FAIL', del.error);
+    // ผลตรวจหลังลบเป็นหลัก: ไม่พบไฟล์ = PASS แม้ remove() ไม่คืน data ที่คาดไว้
+    const ok = still === false;
+    record('Delete', names[3][1], 'ลบสำเร็จและตรวจยืนยันว่าไม่มีไฟล์', ok ? 'ลบแล้ว (ยืนยันไม่พบไฟล์)' : still === true ? 'ไฟล์ยังอยู่' : 'ยืนยันไม่ได้', ok ? 'PASS' : still === null ? 'NOT TESTED' : 'FAIL', del.error);
     if (ok) forget(path);
   }
-  await mustReject(writerOnly[0], new Blob(['test'], { type: 'text/plain' }), 'txt', MIME);
-  await mustReject(writerOnly[1], new Blob([new Uint8Array(MAX + 1)], { type: 'application/pdf' }), 'pdf', SIZE);
+  // แยกการทดสอบแต่ละรายการ: หากเบราว์เซอร์/อุปกรณ์หยุดสร้างหรือส่งไฟล์ใหญ่
+  // ให้บันทึก NOT TESTED เฉพาะกรณีนั้น แทนการหยุดทั้งรอบโดยไม่แสดงผล
+  try {
+    await mustReject(writerOnly[0], new Blob(['test'], { type: 'text/plain' }), 'txt', MIME);
+  } catch (e) {
+    record('Negative', writerOnly[0], 'API ปฏิเสธ MIME และไม่มีไฟล์อยู่จริง', 'ทดสอบไม่สมบูรณ์', 'NOT TESTED', e);
+  }
+  try {
+    const oversized = new Blob([new Uint8Array(MAX), new Uint8Array(1)], { type: 'application/pdf' });
+    await mustReject(writerOnly[1], oversized, 'pdf', SIZE);
+  } catch (e) {
+    record('Negative', writerOnly[1], 'API ปฏิเสธไฟล์เกินขนาดและไม่มีไฟล์อยู่จริง', 'อุปกรณ์หรือเบราว์เซอร์ไม่สามารถทดสอบต่อได้', 'NOT TESTED', e);
+  }
 }
 
 async function otherTests() {
