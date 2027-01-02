@@ -51,13 +51,23 @@ function seedRunResults(userId) {
 // true = มีไฟล์, false = ยืนยันว่าไม่มีจาก 404, null = ตรวจไม่ได้.
 // ใช้ download แทน list: รายการว่างจาก list ไม่ได้พิสูจน์ว่าไฟล์ไม่มีหรือไม่มีสิทธิ์อ่าน
 async function exists(path) {
-  const { data, error } = await store().download(path);
-  if (!error) return data ? true : null;
-  const status = Number(error.statusCode || error.status);
-  const message = String(error.message || error.error || '');
-  // Supabase Storage อาจตอบ 400 "Object not found" สำหรับไฟล์ที่ไม่มีอยู่
-  // ยอมรับเฉพาะข้อความ not-found ที่ชัดเจน ไม่ตีความ 403/ข้อผิดพลาดทั่วไปว่าไม่มีไฟล์
-  return (status === 404 || status === 400) && /object not found|not found/i.test(message) ? false : null;
+  // สร้าง signed URL ใหม่แล้ว fetch แบบ no-store เพื่อหลีกเลี่ยงผล download ที่อาจมาจาก cache
+  // การสร้าง signed URL เป็นคำขอใหม่ไปยัง Storage; หาก object ไม่มี จะได้ error จาก API
+  const { data, error } = await store().createSignedUrl(path, 60);
+  if (error) {
+    const status = Number(error.statusCode || error.status);
+    const message = String(error.message || error.error || '');
+    return (status === 404 || status === 400) && /object not found|not found/i.test(message) ? false : null;
+  }
+  if (!data?.signedUrl) return null;
+  try {
+    const response = await fetch(data.signedUrl, { method: 'GET', cache: 'no-store' });
+    if (response.ok) return true;
+    if (response.status === 404) return false;
+    return null;
+  } catch (_) {
+    return null;
+  }
 }
 const forget = (path) => { round.files = round.files.filter((f) => f.path !== path); save(); };
 const tag = (kind) => (kind === 'fixture' ? 'fx' : kind);
